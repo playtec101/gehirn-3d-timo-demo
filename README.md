@@ -10,7 +10,7 @@ Ziehen zum Drehen, Mausrad zum Zoomen, Notizen suchen oder anklicken. Oben: Gesa
 
 - Links oben: **Volltextsuche** über Titel, Pfad, Bereich und vollständigen fiktiven Notiztext. Texttreffer sind gekennzeichnet; ein Klick öffnet die Notiz samt Beispieltext. Probiere zum Beispiel `Tropfbewässerung`, ein Begriff, der nur im Text der Notiz „Gießplan“ vorkommt.
 - Rechts unten: **Notiz-Chat** zeigt lokale Trefferlisten mit klickbaren Quellen, keine generierte KI-Antwort. Er benötigt keine KI-API, kein Konto und kein Backend. Mikrofon, Tresor sowie Server-Telemetrie sind in dieser öffentlichen Version deaktiviert.
-- Die Demo enthält keinen Zugang zu privaten Notizen, echten Ereignissen, Banking4, Paperless oder einem NAS.
+- Die Demo enthält keinen Zugang zu privaten Notizen, echten Ereignissen, Konto-CSV-Exporten, Paperless oder einem NAS.
 
 ## Optional: eigene lokale Installation
 
