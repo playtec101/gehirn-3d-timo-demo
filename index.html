@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Alles steckt in dieser Datei. Die Regel darunter erlaubt nur Verbindungen zum eigenen Server, nichts nach außen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'">
+<link rel="icon" href="data:,">
+<title>Gehirn 3D</title>
+<style>:root{--grund:#05060a;--text:#eef1f7;--leise:#97a2b6;--gold:#ffc55c;--rot:#ff4454;--glas:rgba(13,17,27,.46);--rand:rgba(190,208,240,.13);
+  --schrift:"Segoe UI Variable Display","Segoe UI","Noto Sans","Ubuntu","Cantarell",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--grund);color:var(--text);font:400 14px/1.4 var(--schrift);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#bild{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#bild:active{cursor:grabbing}
+.hud{position:fixed;z-index:3;transition:opacity .7s ease}
+.glas{background:var(--glas);border:1px solid var(--rand);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25)}
+.punkt{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--f,var(--gold));box-shadow:0 0 9px var(--f,var(--gold))}
+
+/* oben links: Name und Zahlen */
+#kopf{left:28px;top:24px;pointer-events:none}
+#kopf h1{font-size:21px;font-weight:600;letter-spacing:-.01em}
+#zahlen{list-style:none;padding:0;margin-top:9px;display:grid;gap:3px;color:var(--leise);font-size:13px}
+#zahlen li{display:flex;align-items:center;gap:9px}
+#zahlen b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* oben Mitte: die Glas-Pille */
+#pille{left:50%;top:20px;transform:translateX(-50%);display:flex;gap:2px;padding:5px;border-radius:99px}
+#pille button{padding:8px 16px;border-radius:99px;color:var(--leise);white-space:nowrap;transition:background .25s,color .25s}
+#pille button:hover{color:var(--text)}
+#pille button[aria-pressed=true]{background:rgba(228,236,255,.14);color:var(--text)}
+
+/* oben rechts: Status und Uhr */
+#uhrfeld{right:28px;top:20px;text-align:right;pointer-events:none}
+#status{display:inline-flex;align-items:center;gap:8px;color:var(--leise);font-size:13px}
+#uhr{font-size:54px;font-weight:200;line-height:1.05;letter-spacing:-.025em;font-variant-numeric:tabular-nums;margin-right:-2px}
+#datum{color:var(--leise);font-size:13px}
+
+/* Karten an den Regionen */
+#karten{inset:0;pointer-events:none}
+.karte{position:absolute;left:0;top:0;display:flex;align-items:flex-start;gap:9px;padding:7px 14px 8px 11px;border-radius:3px;text-align:left;pointer-events:auto;
+  background:rgba(7,11,20,.56);border:1px solid rgba(190,208,240,.10);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);will-change:transform;transition:border-color .3s,background .3s}
+/* Ecken-Markierungen in Regionsfarbe */
+.karte::after{content:"";position:absolute;inset:-1px;pointer-events:none;--e:color-mix(in srgb,var(--f) 85%,transparent);--l:linear-gradient(var(--e),var(--e));
+  background:var(--l) left top/9px 1px,var(--l) left top/1px 9px,var(--l) right top/9px 1px,var(--l) right top/1px 9px,var(--l) left bottom/9px 1px,var(--l) left bottom/1px 9px,var(--l) right bottom/9px 1px,var(--l) right bottom/1px 9px;background-repeat:no-repeat}
+.karte span{display:flex;flex-direction:column;gap:2px}
+.karte strong{font-weight:600;font-size:11.5px;line-height:1.3;letter-spacing:.16em;text-transform:uppercase;white-space:nowrap}
+.karte small{color:var(--leise);font:400 9.5px/1.3 "Cascadia Mono",Consolas,"DejaVu Sans Mono",ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;font-variant-numeric:tabular-nums}
+.karte .punkt{width:6px;height:6px;margin-top:4px}
+.karte:hover,.karte.an{border-color:color-mix(in srgb,var(--f) 65%,transparent);background:rgba(13,17,28,.78)}
+
+/* große Karte der gewählten Region */
+#fokus{right:28px;top:50%;width:min(330px,calc(100vw - 40px));max-height:min(62vh,560px);overflow:auto;border-radius:18px;padding:20px 20px 16px;transform:translate(18px,-50%);opacity:0;visibility:hidden;
+  transition:opacity .5s,transform .6s cubic-bezier(.2,.8,.2,1),visibility .5s;scrollbar-width:thin;scrollbar-color:rgba(190,208,240,.25) transparent}
+#fokus.an{opacity:1;visibility:visible;transition:opacity .5s,transform .6s cubic-bezier(.2,.8,.2,1);transform:translate(0,-50%)}
+#fokus h2{display:flex;align-items:center;gap:11px;font-size:19px;font-weight:600;letter-spacing:-.01em;padding-right:26px}
+#fokus p{color:var(--leise);margin-top:5px;font-size:13px}
+#fokus h3{font-size:13px;font-weight:600;margin:17px 0 6px}
+#fokus ul{list-style:none;padding:0}
+#fokus li{border-top:1px solid rgba(190,208,240,.07)}
+#fokus li:first-child{border-top:0}
+#fokus h2 .punkt{align-self:flex-start;margin-top:9px}#fokus h2 span{min-width:0;overflow-wrap:anywhere}
+.zeile{display:flex;align-items:center;gap:10px;width:calc(100% + 16px);margin:0 -8px;padding:7px 8px;border-radius:8px;text-align:left;font-size:13px}
+.zeile span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zeile small{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--leise);font-size:12px;font-variant-numeric:tabular-nums}
+.zeile:hover{background:rgba(228,236,255,.09)}
+.zeile:focus-visible,.rueck:focus-visible{outline-offset:-2px}
+.pfad{margin:-6px 34px 10px -6px}
+.pfad ol{list-style:none;padding:0;display:flex;flex-wrap:wrap;align-items:center;font-size:12px;line-height:1.3}
+.pfad li{display:flex;align-items:center;min-width:0;border:0!important}
+.pfad li+li::before{content:"›";color:var(--leise);opacity:.65;margin:0 1px}
+.pfad button,.pfad span{display:block;max-width:150px;padding:4px 6px;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pfad button{color:var(--leise)}.pfad button:hover{color:var(--text);background:rgba(228,236,255,.09)}
+.pfad button:focus-visible{outline-offset:-2px}
+.rueck{display:block;margin:0 0 12px;padding:5px 13px 6px;border-radius:99px;border:1px solid var(--rand);color:var(--text);font-size:13px}
+.rueck:hover{background:rgba(228,236,255,.09)}
+
+/* Namen an den Notizknoten */
+#schilder{inset:0;pointer-events:none;z-index:2}
+.schild{position:absolute;left:0;top:0;max-width:210px;padding:2px 7px 3px;border-radius:7px;font-size:12px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dfe6f3;background:rgba(5,8,14,.55);opacity:0;visibility:hidden;will-change:transform}
+.schild.da{opacity:.92;visibility:visible;pointer-events:auto;transition:opacity .25s}
+.schild.heiss,.schild:hover{background:rgba(20,26,40,.92);color:#fff;opacity:1;z-index:2}
+.schild.gewaehlt{font-size:14px;font-weight:600;color:#fff;background:rgba(13,17,28,.82);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f) 70%,transparent);z-index:1}
+.schild.kern{font-size:14px;font-weight:600;letter-spacing:.04em;color:#ffe9b8}
+.schild.kurz{pointer-events:none!important}
+.schild.kurz,.schild.heiss{font-size:13px;padding:5px 11px 6px;border-radius:10px;background:rgba(14,19,32,.66);border:1px solid rgba(190,208,240,.24);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 0 18px color-mix(in srgb,var(--f) 34%,transparent);max-width:260px}
+.schild.kurz::before,.schild.heiss::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:var(--f)}
+#bild.trifft{cursor:pointer}
+
+#zu{position:absolute;right:12px;top:14px;width:32px;height:32px;border-radius:50%;color:var(--leise);font-size:18px;line-height:1}
+#zu:hover{color:var(--text);background:rgba(228,236,255,.10)}
+
+/* rechts oben: Aktivität, nur solange etwas passiert */
+#aktiv{right:28px;top:140px;width:min(330px,calc(100vw - 40px));border-radius:16px;padding:12px 16px 13px;opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .4s,transform .4s,visibility .4s}
+#aktiv.an{opacity:1;visibility:visible;transform:none}
+.meldung #fokus{top:262px;max-height:calc(100vh - 286px);transform:translate(18px,0)}
+.meldung #fokus.an{transform:none}
+
+/* unten links: Tasten */
+#hinweis{left:28px;bottom:20px;color:var(--leise);font-size:12px;pointer-events:none;opacity:.75}
+#aktivKopf{display:flex;align-items:center;gap:10px}
+#aktivTitel{font-weight:600}
+#aktivText{color:var(--leise);font-size:13px;margin-top:2px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#weg{display:none;grid-template-columns:repeat(4,1fr);gap:7px;list-style:none;padding:0;margin-top:11px}
+#aktiv.an #weg{display:grid}
+#weg li{font-size:12px;color:var(--leise);padding-top:7px;position:relative;white-space:nowrap;transition:color .4s}
+#weg li::before,#weg li::after{content:"";position:absolute;left:0;top:0;height:2px;border-radius:2px;width:100%;background:rgba(190,208,240,.14)}
+#weg li::after{width:0;background:var(--f);box-shadow:0 0 8px var(--f);transition:width .9s ease}
+#weg li.da{color:var(--text)}#weg li.da::after{width:100%}
+
+/* Alarm */
+#alarm{left:50%;top:84px;transform:translate(-50%,-8px);display:flex;align-items:center;gap:11px;padding:10px 20px;border-radius:99px;background:rgba(60,4,10,.62);border:1px solid rgba(255,68,84,.5);opacity:0;visibility:hidden;transition:opacity .4s,transform .4s,visibility .4s}
+#alarm strong{font-weight:600}
+.alarm #alarm{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.alarm{--rand:rgba(255,68,84,.30);--glas:rgba(28,5,9,.5);--gold:var(--rot)}
+.alarm .karte:not(.an){filter:saturate(.35)}
+.alarm #uhr{color:#ffb9bf}
+.alarm .punkt{background:var(--rot)!important;box-shadow:0 0 9px var(--rot)!important}
+.alarm .karte{border-color:rgba(255,68,84,.45);background:rgba(34,5,9,.5)}
+.alarm #pille button[aria-pressed=true]{background:rgba(255,68,84,.28)}
+.alarm #kopf h1,.alarm #zahlen b,.alarm #status{color:#ff8b95}
+.alarm #aktiv{border-color:rgba(255,68,84,.55)}
+
+/* Solo-Gehirn: nur das Netz */
+.solo .hud:not(#zurueck){opacity:0!important;visibility:hidden;pointer-events:none;transition:opacity .7s,visibility .7s}
+#zurueck{left:50%;bottom:28px;transform:translateX(-50%);padding:9px 18px;border-radius:99px;color:var(--leise);opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s}
+.solo.wach #zurueck,.solo #zurueck:focus-visible{opacity:1;visibility:visible}
+.solo:not(.wach) #bild{cursor:none}
+
+#laden{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;background:var(--grund);color:var(--leise);z-index:9;transition:opacity 1.4s ease}
+#laden.weg{opacity:0;pointer-events:none}
+
+@media (max-width:1080px){#pille button{padding:8px 11px;font-size:13px}#alarm{top:112px}}
+@media (max-width:760px){
+  #kopf{left:16px;top:14px}#uhrfeld{right:16px;top:12px}#uhr{font-size:36px}#zahlen li:nth-child(n+2){display:none}
+  #pille{top:auto;bottom:14px;padding:4px;gap:0;max-width:calc(100vw - 12px)}#pille button{padding:9px 7px;font-size:12px}
+  #aktiv{left:12px;right:12px;width:auto;top:92px}#hinweis{display:none}
+  /* schmal: das Meldungs-Kärtchen sagt dasselbe wie der Banner */
+  .meldung #alarm{opacity:0;visibility:hidden}
+  .karte{padding:5px 9px;gap:6px}.karte small{display:none}.karte strong{font-size:10px;letter-spacing:.12em}
+  #fokus,.meldung #fokus{right:12px;left:12px;width:auto;top:auto;bottom:76px;max-height:36vh;transform:translateY(16px)}#fokus.an,.meldung #fokus.an{transform:none}
+  #alarm strong{white-space:nowrap}
+}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
+/* v5: Suche, Schalter, Telemetrie, Chat, Privat-Tresor – im Glas-Stil von v4 */
+.hud [hidden],.hud[hidden]{display:none!important}
+.hud input,.hud select,.hud textarea{width:100%;font:inherit;font-size:14px;color:var(--text);background:rgba(5,7,13,.55);border:1px solid var(--rand);border-radius:11px;padding:9px 12px;outline-offset:0;color-scheme:dark}
+.hud input::placeholder,.hud textarea::placeholder{color:var(--leise);opacity:.85}
+.hud .haupt{background:var(--gold);color:#1b1303;font-weight:600;border-radius:99px;padding:9px 18px}.hud .haupt:hover{filter:brightness(1.1)}.hud button:disabled{opacity:.5;cursor:default}
+.fehler{color:#ff8d98;font-size:13px;min-height:1.3em}
+
+/* Werkzeuge links */
+#werkzeug{left:28px;top:150px;width:min(272px,calc(100vw - 24px));border-radius:16px;padding:10px}
+#suche{position:relative}#sucheListe{position:absolute;z-index:2;left:-10px;right:-10px;top:calc(100% + 8px);list-style:none;margin:0;padding:6px 12px;max-height:min(420px,50vh);overflow:auto;border-radius:14px;background:rgba(11,14,23,.96);border:1px solid var(--rand)}
+#sucheListe .leer{color:var(--leise);font-size:13px;padding:8px 0}
+#werkzeug .reihe{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+#werkzeug .reihe button,#chatModi button{padding:7px 8px;border-radius:99px;font-size:13px;color:var(--leise);white-space:nowrap}
+#werkzeug .reihe button:hover,#chatModi button:hover{background:rgba(228,236,255,.09)}
+#werkzeug .reihe [aria-pressed=true],#chatModi [aria-pressed=true],#privat.offen{background:rgba(228,236,255,.14);color:var(--text)}
+#privat.offen{font-variant-numeric:tabular-nums}
+
+/* Telemetrie unten links */
+#telemetrie{left:28px;bottom:50px;width:200px;font-size:12px;color:var(--leise);transition:opacity .4s}
+#telemetrie .tkopf{display:flex;align-items:center;gap:9px;font-weight:600;color:var(--text)}
+#telemetrie dl{margin:8px 0}#telemetrie dl>div{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin-top:5px}
+#telemetrie dd{margin:0;color:var(--text);font-variant-numeric:tabular-nums}#telemetrie .balken{grid-column:1/-1;height:3px;border-radius:3px;background:rgba(190,208,240,.13);overflow:hidden}
+#telemetrie .balken b{display:block;height:100%;width:0;border-radius:3px;transition:width .6s}#stand{font-size:11px;font-variant-numeric:tabular-nums}
+.nur-gehirn #karten,.nur-gehirn #schilder{opacity:0!important;visibility:hidden!important;pointer-events:none!important}.nur-gehirn #karten *,.nur-gehirn #schilder *{pointer-events:none!important;visibility:hidden!important}.nur-gehirn #telemetrie{opacity:.22}
+
+/* Chat rechts */
+#chatknopf{right:28px;bottom:20px;border-radius:99px;padding:10px 18px;font-weight:600}
+#chat{right:28px;bottom:74px;width:380px;height:min(620px,calc(100vh - 224px));min-height:250px;border-radius:18px;display:flex;flex-direction:column;padding:14px;gap:10px;z-index:5;background:rgba(11,14,23,.78)}
+#chat>header{display:flex;align-items:center;gap:9px}#chatArt{font-size:11px;color:var(--leise);margin-right:auto}#vorlesen{font-size:12px;color:var(--leise);padding:5px 8px;border-radius:99px}#vorlesen[aria-pressed=true]{color:var(--text);background:rgba(228,236,255,.14)}
+#chatZu,#tresor [data-tun=zu]{width:32px;height:32px;border-radius:50%;font-size:19px;line-height:1;color:var(--leise)}#chatZu:hover,#tresor [data-tun=zu]:hover{background:rgba(228,236,255,.09);color:var(--text)}
+#chatModi{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#chatModi button{padding:6px 2px;font-size:12px}
+#privatLeiste{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--leise);font-variant-numeric:tabular-nums}#privatLeiste span{margin-right:auto}
+#privatLeiste button,.merken,#eListe button,#tresor header [data-tun=sperren],#eintrag [data-tun=leeren],[data-tun=ab]{font-size:12px;padding:5px 10px;border-radius:99px;border:1px solid var(--rand);color:var(--text)}
+#privatLeiste button:hover,.merken:hover,#eListe button:hover,#tresor header [data-tun=sperren]:hover,#eintrag [data-tun=leeren]:hover,[data-tun=ab]:hover{background:rgba(228,236,255,.09)}
+#chatLog{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:9px;font-size:14px;line-height:1.5;scrollbar-width:thin;scrollbar-color:rgba(190,208,240,.25) transparent}
+.blase{max-width:92%;padding:9px 13px;border-radius:14px;overflow-wrap:anywhere;white-space:pre-wrap;background:rgba(190,208,240,.08);flex:none}.blase.ich{align-self:flex-end;background:rgba(255,197,92,.16)}.blase.stoerung{color:#ffb3ba}.blase a{color:var(--gold)}
+.wartet{color:var(--leise);animation:warten 1.6s ease-in-out infinite}@keyframes warten{50%{opacity:.5}}
+.quellen{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;white-space:normal}.quelle{display:inline-flex;align-items:center;gap:6px;max-width:100%;font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid var(--rand);text-align:left}.quelle::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--f)}button.quelle:hover{background:rgba(228,236,255,.1)}.merken{margin-top:9px;display:block}
+#mikroHinweis{font-size:12px;color:var(--leise);overflow-wrap:anywhere}#chatForm{display:flex;gap:7px}#chatForm button{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--rand);padding:0}#chatForm #senden{width:auto;border-radius:20px;padding:0 15px;font-weight:600}#chatForm button:hover{background:rgba(228,236,255,.09)}#senden{background:var(--gold)!important;color:#1b1303;border-color:transparent!important}#mikro.rec{background:rgba(255,68,84,.35);border-color:var(--rot)}
+.notiztext{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.55;color:#cdd5e4;max-height:190px;overflow:auto;margin-top:12px;padding-right:6px;scrollbar-width:thin;scrollbar-color:rgba(190,208,240,.25) transparent}
+@media (min-width:1181px){.chat-offen #fokus,.chat-offen #aktiv{right:424px}}
+@media (min-width:761px) and (max-width:1180px){.chat-offen #fokus{opacity:0;visibility:hidden}}
+
+/* Fenster: PIN und Tresor */
+.hud.modal{inset:0;z-index:8;display:grid;place-items:center;padding:16px;background:rgba(3,4,8,.62)}
+.modal>.glas{border-radius:20px;padding:22px;background:rgba(13,17,27,.94);max-height:100%;overflow:auto}
+#pinModal form{width:min(400px,100%);display:grid;gap:12px}.modal h2{font-size:19px;font-weight:600}#pinHinweis{color:var(--leise);font-size:13px;line-height:1.5}#pinModal label{display:grid;gap:5px;font-size:13px}
+#pinModal form>div:last-child{display:flex;justify-content:flex-end;gap:8px}
+#tresor>.glas{width:min(940px,100%);height:min(680px,100%);display:flex;flex-direction:column;gap:16px}#tresor>.glas>header{display:flex;align-items:center;gap:10px}#tresorUhr{color:var(--leise);font-size:13px;margin-right:auto;font-variant-numeric:tabular-nums}
+.spalten{display:grid;grid-template-columns:330px 1fr;gap:22px;flex:1;min-height:0}#eintrag{display:flex;flex-direction:column;gap:9px;overflow:auto;padding:2px 6px 2px 2px}#eintrag h3{font-size:14px;font-weight:600}#eintrag label{display:grid;gap:4px;font-size:12px;color:var(--leise)}#eintrag textarea{resize:vertical;min-height:62px}
+.mitAuge{display:flex;gap:6px}.mitAuge button{flex:none;width:40px;border-radius:11px;border:1px solid var(--rand)}
+#eintraege{display:flex;flex-direction:column;gap:8px;min-height:0;padding:2px}#eZahl{font-size:12px;color:var(--leise)}#eListe{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(190,208,240,.25) transparent}#eListe .leer{color:var(--leise);font-size:13px;line-height:1.5}
+#eListe article{border-top:1px solid var(--rand);padding:12px 4px;display:grid;gap:7px;font-size:14px}#eListe article header,#eListe .wert,#eListe footer{display:flex;align-items:center;gap:7px}#eListe small{color:var(--leise);font-size:12px}#eListe .wert>:first-child{flex:1;min-width:0;overflow-wrap:anywhere}#eListe article p{color:var(--leise);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}#eListe footer small{margin-right:auto}#eListe .warnung{border-color:var(--rot);color:#ff8d98}
+
+@media (max-height:640px) and (min-width:761px){#telemetrie dl{display:none}}
+@media (max-width:760px){
+  .hud input,.hud select,.hud textarea{font-size:16px}
+  #werkzeug{left:12px;right:12px;width:auto;top:96px;padding:6px;display:flex;gap:4px}#suche{flex:1;min-width:0}#suche input{padding:7px 11px}#sucheListe{left:-6px;right:auto;width:calc(100vw - 24px)}
+  #werkzeug .reihe{display:flex;margin:0;gap:2px}#werkzeug .reihe button{width:40px;height:40px;padding:0;font-size:16px}#werkzeug .reihe span{display:none}
+  #telemetrie{left:14px;bottom:74px;width:auto}#telemetrie dl,#telemetrie .tkopf{display:none}
+  #chatknopf{right:12px;bottom:68px;padding:9px 15px}#chat{left:8px;right:8px;width:auto;top:96px;bottom:68px;height:auto;z-index:6;background:rgba(11,14,23,.95)}.chat-offen #chatknopf{visibility:hidden}
+  #aktiv{top:158px}#fokus,.meldung #fokus{bottom:118px}
+  .spalten{display:block;overflow:auto}#tresor>.glas{height:100%;padding:16px}#tresor>.glas>header{flex-wrap:wrap}#eintrag,#eListe{overflow:visible}#eintraege{margin-top:22px}#eListe footer{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){.wartet{animation:none}}
+#eintrag .reihe{display:flex;gap:10px;align-items:center;flex-wrap:wrap}</style>
+</head>
+<body>
+<canvas id="bild" tabindex="0" aria-label="3D-Nervennetz des Gehirns. Ziehen dreht, Mausrad zoomt, Klick auf einen Knoten öffnet die Notiz."></canvas>
+
+<header class="hud" id="kopf"><h1>Gehirn</h1><ul id="zahlen"></ul></header>
+
+<nav class="hud glas" id="pille" aria-label="Ansicht">
+  <button data-tun="uebersicht" aria-pressed="true" title="Zurück zur Startansicht (Taste R)">Gesamtansicht</button>
+  <button data-tun="rundflug" aria-pressed="false">Rundflug</button>
+  <button data-tun="live" aria-pressed="false">Live-Test</button>
+  <button data-tun="fehler" aria-pressed="false">Fehler-Test</button>
+  <button data-tun="solo" aria-pressed="false">Solo-Gehirn</button>
+</nav>
+
+<div class="hud" id="uhrfeld"><div id="status"><i class="punkt"></i><span></span></div><div id="uhr"></div><div id="datum"></div></div>
+<div class="hud" id="alarm" role="alert"><i class="punkt" style="--f:var(--rot)"></i><strong></strong><span></span></div>
+<div class="hud" id="karten"></div>
+<div class="hud" id="hinweis" aria-live="polite">Leertaste hält die Drehung an, Esc zeigt alles, R zurück zum Start.</div>
+<div class="hud" id="schilder"></div>
+<section class="hud glas" id="fokus" aria-label="Gewählte Region oder Notiz"><button id="zu" aria-label="Schließen, zurück zur Übersicht">×</button><div id="fokusInhalt"></div></section>
+<section class="hud glas" id="aktiv" aria-live="polite">
+  <div id="aktivKopf"><i class="punkt"></i><span id="aktivTitel"></span></div><div id="aktivText"></div>
+  <ol id="weg"><li>Kern</li><li>Bahn</li><li>Region</li><li>Fertig</li></ol>
+</section>
+<!-- Werkzeuge: Suche, Schilder, Ton, Privat -->
+<div class="hud glas" id="werkzeug">
+  <div id="suche"><input id="sucheFeld" type="search" placeholder="Notiz suchen..." aria-label="Notiz suchen" autocomplete="off" spellcheck="false"><ul id="sucheListe" hidden></ul></div>
+  <div class="reihe">
+    <button id="etiketten" aria-pressed="true" title="Karten und Namensschilder zeigen">🏷️ <span>Etiketten</span></button>
+    <button id="nurGehirn" aria-pressed="false" title="Karten und Namensschilder ausblenden">🧠 <span>Nur Gehirn</span></button>
+    <button id="ton" aria-pressed="false" title="Synapsen-Klang ein/aus">🔇 <span>Ton</span></button>
+    <button id="privat" title="AES-verschlüsselter Privat-Tresor (100 % lokal auf Server)">🔒 <span>Privat</span></button>
+  </div>
+</div>
+
+<div class="hud" id="telemetrie" aria-label="Zustand des Server">
+  <div class="tkopf"><i class="punkt"></i>Server · TELEMETRIE</div>
+  <dl><div><dt>RAM</dt><dd id="telRam">–</dd><i class="balken"><b></b></i></div><div><dt>Ollama</dt><dd id="telKi">–</dd></div><div><dt>Begriffe</dt><dd id="telBegriffe">–</dd><i class="balken"><b></b></i></div></dl>
+  <div id="stand">DATENSTAND <time>01.01.2026 12:00</time></div>
+</div>
+
+<button class="hud glas" id="chatknopf" aria-expanded="false" aria-controls="chat">💬 Notiz-Chat</button>
+<section class="hud glas" id="chat" aria-label="Notiz-Chat" hidden>
+  <header><strong>💬 Notiz-Chat</strong><span id="chatArt"></span><button id="vorlesen" aria-pressed="false" title="Antworten vorlesen ein/aus">🔇 Vorlesen</button><button id="chatZu" aria-label="Chat schließen">×</button></header>
+  <div id="chatModi" role="group" aria-label="Chat-Modus"><button data-modus="standard" aria-pressed="true">🧠 Gehirn</button><button data-modus="recht" aria-pressed="false">⚖️ Recht</button><button data-modus="pflege" aria-pressed="false">🩺 Pflege</button><button data-modus="privat" aria-pressed="false">🔒 Privat</button></div>
+  <div id="privatLeiste" hidden><span></span><button data-tun="liste">📋 Einträge</button><button data-tun="sperren">🔒 Sperren</button></div>
+  <div id="chatLog" role="log" aria-live="polite" tabindex="0"></div>
+  <div id="mikroHinweis" role="status" hidden></div>
+  <form id="chatForm"><button type="button" id="mikro" title="Frage sprechen" aria-label="Frage sprechen">🎤</button><input id="frage" autocomplete="off" aria-label="Frage" placeholder="Frage ans Gehirn stellen..."><button id="senden">Senden</button></form>
+</section>
+
+<div class="hud modal" id="pinModal" hidden><form class="glas" role="dialog" aria-modal="true" aria-labelledby="pinTitel">
+  <h2 id="pinTitel"></h2><p id="pinHinweis">Bleibt 100 % lokal &amp; AES-256-GCM-verschlüsselt auf deinem Server. Niemand sonst kann hier je hineinsehen.</p>
+  <label>Privat-PIN<input id="pin1" type="text" class="verdeckt" autocomplete="off" placeholder="Mindestens 6 Zeichen..."></label>
+  <label id="pin2Feld">PIN wiederholen<input id="pin2" type="text" class="verdeckt" autocomplete="off" placeholder="Nochmal eingeben..."></label>
+  <p class="fehler" role="alert"></p><div class="reihe"><button type="button" data-tun="ab">Abbrechen</button><button class="haupt" id="pinOk"></button></div>
+</form></div>
+
+<div class="hud modal" id="tresor" hidden><div class="glas" role="dialog" aria-modal="true" aria-labelledby="tresorTitel">
+  <header><h2 id="tresorTitel">🔓 Privat-Tresor</h2><span id="tresorUhr"></span><button data-tun="sperren">🔒 Sofort sperren</button><button data-tun="zu" aria-label="Tresor-Fenster schließen">×</button></header>
+  <div class="spalten">
+    <form id="eintrag" autocomplete="off"><input type="hidden" id="eId"><h3 id="eKopf"></h3>
+      <label>Seite / Dienst *<input id="eDienst" autocomplete="off" placeholder="z. B. FRITZ!Box, Router, Finanzamt, Bank..."></label>
+      <label>Kategorie<select id="eArt"><option value="Zugangsdaten / Login">🔑 Zugangsdaten / Login</option><option value="Schlüssel / API-Key">🧩 Schlüssel / API-Key</option><option value="Finanzen / Bank">🏦 Finanzen / Bank</option><option value="Behörden / Steuer">🏛️ Behörden / Steuer</option><option value="Private Notiz">📝 Private Notiz</option></select></label>
+      <label>Benutzername / E-Mail<input id="eBenutzer" autocomplete="off"></label>
+      <label>Passwort / Schlüssel / Geheimnis<span class="mitAuge"><input id="eGeheim" type="text" class="verdeckt" autocomplete="off"><button type="button" id="eAuge" aria-label="Geheimnis zeigen oder verbergen">👁️</button></span></label>
+      <label>Zweck / Notiz<textarea id="eZweck" rows="3"></textarea></label>
+      <p class="fehler" role="alert"></p><div class="reihe"><button type="button" data-tun="leeren">Zurücksetzen</button><button class="haupt" id="eOk">🔒 Verschlüsselt speichern</button></div>
+    </form>
+    <div id="eintraege"><input id="eSuche" type="search" autocomplete="off" aria-label="Einträge durchsuchen" placeholder="Einträge durchsuchen (Dienst, Benutzer, Zweck)..."><div id="eZahl"></div><div id="eListe"></div></div>
+  </div>
+</div></div>
+<button class="hud glas" id="zurueck">Anzeige einblenden</button>
+<div id="laden">Das Gehirn wird aufgebaut</div>
+
+<script src="libs/three.min.js"></script>
+<script src="libs/CopyShader.js"></script>
+<script src="libs/LuminosityHighPassShader.js"></script>
+<script src="libs/EffectComposer.js"></script>
+<script src="libs/RenderPass.js"></script>
+<script src="libs/ShaderPass.js"></script>
+<script src="libs/MaskPass.js"></script>
+<script src="libs/UnrealBloomPass.js"></script>
+<script>/* Testpaket: keine Server-Verbindung – alle Netzwerkaufrufe sind deaktiviert. */
+const fetch = () => Promise.reject(new Error('Testpaket ohne Server'));</script>
+<script>const GEHIRN_DATEN={"nodes":[{"n":"Start hier","g":0,"s":-1,"f":"Start","p":"Start/Start hier.md","m":"2025-11-18","u":1763444800000,"t":"# Start hier\n\nFiktive Beispielnotiz im Bereich Start. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Lernmethoden","g":1,"s":-1,"f":"Wissen","p":"Wissen/Lernmethoden.md","m":"2025-09-28","u":1759038400000,"t":"# Lernmethoden\n\nFiktive Beispielnotiz im Bereich Wissen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Lesezettel","g":1,"s":-1,"f":"Wissen","p":"Wissen/Lesezettel.md","m":"2025-11-21","u":1763704000000,"t":"# Lesezettel\n\nFiktive Beispielnotiz im Bereich Wissen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Begriffe A bis Z","g":1,"s":-1,"f":"Wissen","p":"Wissen/Begriffe A bis Z.md","m":"2025-09-24","u":1758692800000,"t":"# Begriffe A bis Z\n\nFiktive Beispielnotiz im Bereich Wissen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Wissensquellen","g":1,"s":-1,"f":"Wissen","p":"Wissen/Wissensquellen.md","m":"2025-10-28","u":1761630400000,"t":"# Wissensquellen\n\nFiktive Beispielnotiz im Bereich Wissen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Merksätze","g":1,"s":-1,"f":"Wissen","p":"Wissen/Merksätze.md","m":"2025-09-26","u":1758865600000,"t":"# Merksätze\n\nFiktive Beispielnotiz im Bereich Wissen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Projekt Vogelhaus","g":2,"s":-1,"f":"Projekte","p":"Projekte/Projekt Vogelhaus.md","m":"2025-09-10","u":1757483200000,"t":"# Projekt Vogelhaus\n\nFiktive Beispielnotiz im Bereich Projekte. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Projekt Regal","g":2,"s":-1,"f":"Projekte","p":"Projekte/Projekt Regal.md","m":"2025-11-13","u":1763012800000,"t":"# Projekt Regal\n\nFiktive Beispielnotiz im Bereich Projekte. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Projektplanung","g":2,"s":-1,"f":"Projekte","p":"Projekte/Projektplanung.md","m":"2025-11-23","u":1763876800000,"t":"# Projektplanung\n\nFiktive Beispielnotiz im Bereich Projekte. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Werkzeugliste","g":2,"s":-1,"f":"Projekte","p":"Projekte/Werkzeugliste.md","m":"2025-09-23","u":1758606400000,"t":"# Werkzeugliste\n\nFiktive Beispielnotiz im Bereich Projekte. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Projekt Fotobuch","g":2,"s":-1,"f":"Projekte","p":"Projekte/Projekt Fotobuch.md","m":"2025-09-24","u":1758692800000,"t":"# Projekt Fotobuch\n\nFiktive Beispielnotiz im Bereich Projekte. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Beispiel-Netzwerk","g":3,"s":-1,"f":"Technik","p":"Technik/Beispiel-Netzwerk.md","m":"2025-09-16","u":1758001600000,"t":"# Beispiel-Netzwerk\n\nFiktive Beispielnotiz im Bereich Technik. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Beispiel-Drucker","g":3,"s":-1,"f":"Technik","p":"Technik/Beispiel-Drucker.md","m":"2025-11-12","u":1762926400000,"t":"# Beispiel-Drucker\n\nFiktive Beispielnotiz im Bereich Technik. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Datensicherung Muster","g":3,"s":-1,"f":"Technik","p":"Technik/Datensicherung Muster.md","m":"2025-10-20","u":1760939200000,"t":"# Datensicherung Muster\n\nFiktive Beispielnotiz im Bereich Technik. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Software-Liste","g":3,"s":-1,"f":"Technik","p":"Technik/Software-Liste.md","m":"2025-11-24","u":1763963200000,"t":"# Software-Liste\n\nFiktive Beispielnotiz im Bereich Technik. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Lampen-Szenen","g":3,"s":-1,"f":"Technik","p":"Technik/Lampen-Szenen.md","m":"2025-09-27","u":1758952000000,"t":"# Lampen-Szenen\n\nFiktive Beispielnotiz im Bereich Technik. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Wochenplan","g":4,"s":-1,"f":"Alltag","p":"Alltag/Wochenplan.md","m":"2025-11-28","u":1764308800000,"t":"# Wochenplan\n\nFiktive Beispielnotiz im Bereich Alltag. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Einkaufsliste Muster","g":4,"s":-1,"f":"Alltag","p":"Alltag/Einkaufsliste Muster.md","m":"2025-09-25","u":1758779200000,"t":"# Einkaufsliste Muster\n\nFiktive Beispielnotiz im Bereich Alltag. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Rezept Gemüsesuppe","g":4,"s":-1,"f":"Alltag","p":"Alltag/Rezept Gemüsesuppe.md","m":"2025-11-29","u":1764395200000,"t":"# Rezept Gemüsesuppe\n\nFiktive Beispielnotiz im Bereich Alltag. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Putzplan","g":4,"s":-1,"f":"Alltag","p":"Alltag/Putzplan.md","m":"2025-09-18","u":1758174400000,"t":"# Putzplan\n\nFiktive Beispielnotiz im Bereich Alltag. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Termine Beispiel","g":4,"s":-1,"f":"Alltag","p":"Alltag/Termine Beispiel.md","m":"2025-11-10","u":1762753600000,"t":"# Termine Beispiel\n\nFiktive Beispielnotiz im Bereich Alltag. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Ideensammlung","g":5,"s":-1,"f":"Ideen","p":"Ideen/Ideensammlung.md","m":"2025-10-04","u":1759556800000,"t":"# Ideensammlung\n\nFiktive Beispielnotiz im Bereich Ideen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Geschenkideen","g":5,"s":-1,"f":"Ideen","p":"Ideen/Geschenkideen.md","m":"2025-09-10","u":1757483200000,"t":"# Geschenkideen\n\nFiktive Beispielnotiz im Bereich Ideen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Bastelideen","g":5,"s":-1,"f":"Ideen","p":"Ideen/Bastelideen.md","m":"2025-09-29","u":1759124800000,"t":"# Bastelideen\n\nFiktive Beispielnotiz im Bereich Ideen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Spielideen","g":5,"s":-1,"f":"Ideen","p":"Ideen/Spielideen.md","m":"2025-10-13","u":1760334400000,"t":"# Spielideen\n\nFiktive Beispielnotiz im Bereich Ideen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Blog-Themen","g":5,"s":-1,"f":"Ideen","p":"Ideen/Blog-Themen.md","m":"2025-10-27","u":1761544000000,"t":"# Blog-Themen\n\nFiktive Beispielnotiz im Bereich Ideen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Reise Küste","g":6,"s":-1,"f":"Reisen","p":"Reisen/Reise Küste.md","m":"2025-10-08","u":1759902400000,"t":"# Reise Küste\n\nFiktive Beispielnotiz im Bereich Reisen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Packliste","g":6,"s":-1,"f":"Reisen","p":"Reisen/Packliste.md","m":"2025-09-23","u":1758606400000,"t":"# Packliste\n\nFiktive Beispielnotiz im Bereich Reisen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Reise Berge","g":6,"s":-1,"f":"Reisen","p":"Reisen/Reise Berge.md","m":"2025-10-09","u":1759988800000,"t":"# Reise Berge\n\nFiktive Beispielnotiz im Bereich Reisen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Ausflugsziele","g":6,"s":-1,"f":"Reisen","p":"Reisen/Ausflugsziele.md","m":"2025-10-21","u":1761025600000,"t":"# Ausflugsziele\n\nFiktive Beispielnotiz im Bereich Reisen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Bahnstrecken","g":6,"s":-1,"f":"Reisen","p":"Reisen/Bahnstrecken.md","m":"2025-10-29","u":1761716800000,"t":"# Bahnstrecken\n\nFiktive Beispielnotiz im Bereich Reisen. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Beetplan","g":7,"s":-1,"f":"Garten","p":"Garten/Beetplan.md","m":"2025-11-05","u":1762321600000,"t":"# Beetplan\n\nFiktive Beispielnotiz im Bereich Garten. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Kräuter","g":7,"s":-1,"f":"Garten","p":"Garten/Kräuter.md","m":"2025-11-13","u":1763012800000,"t":"# Kräuter\n\nFiktive Beispielnotiz im Bereich Garten. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Obstbäume","g":7,"s":-1,"f":"Garten","p":"Garten/Obstbäume.md","m":"2025-09-08","u":1757310400000,"t":"# Obstbäume\n\nFiktive Beispielnotiz im Bereich Garten. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Gießplan","g":7,"s":-1,"f":"Garten","p":"Garten/Gießplan.md","m":"2025-11-05","u":1762321600000,"t":"# Gießplan\n\nFiktive Beispielnotiz im Bereich Garten. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Lieblingslieder","g":8,"s":-1,"f":"Musik","p":"Musik/Lieblingslieder.md","m":"2025-11-26","u":1764136000000,"t":"# Lieblingslieder\n\nFiktive Beispielnotiz im Bereich Musik. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Gitarre üben","g":8,"s":-1,"f":"Musik","p":"Musik/Gitarre üben.md","m":"2025-09-24","u":1758692800000,"t":"# Gitarre üben\n\nFiktive Beispielnotiz im Bereich Musik. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Konzertliste","g":8,"s":-1,"f":"Musik","p":"Musik/Konzertliste.md","m":"2025-10-29","u":1761716800000,"t":"# Konzertliste\n\nFiktive Beispielnotiz im Bereich Musik. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"},{"n":"Hörbuch-Liste","g":8,"s":-1,"f":"Musik","p":"Musik/Hörbuch-Liste.md","m":"2025-09-30","u":1759211200000,"t":"# Hörbuch-Liste\n\nFiktive Beispielnotiz im Bereich Musik. Dieser Text dient nur als Platzhalter für die Darstellung.\n\nSiehe auch: [[Start hier]]"}],"links":[[0,1],[0,6],[0,11],[0,16],[0,21],[0,26],[0,31],[0,35],[1,2],[1,5],[1,36],[2,3],[3,4],[4,5],[4,14],[6,7],[6,9],[6,10],[7,8],[8,9],[8,16],[9,10],[9,23],[11,12],[11,13],[11,15],[12,13],[13,14],[14,15],[15,16],[16,17],[16,20],[17,18],[17,27],[18,19],[18,32],[19,20],[20,37],[21,22],[21,25],[22,10],[22,23],[23,24],[24,25],[25,2],[26,10],[26,27],[26,30],[27,28],[28,29],[29,30],[29,33],[31,7],[31,32],[31,34],[32,33],[33,34],[35,24],[35,36],[35,38],[36,37],[37,38],[38,30]],"groups":[{"id":"reg-0","gi":0,"name":"Start","label":"Start","color":"#e2e8f0","typ":"hauptregion","parent":null,"count":1,"pos":[0.0,0.0,0.0],"auto":false,"quelle":"beispiel"},{"id":"reg-1","gi":1,"name":"Wissen","label":"Wissen","color":"#38bdf8","typ":"hauptregion","parent":null,"count":5,"pos":[103.25,185.87,3.62],"auto":false,"quelle":"beispiel"},{"id":"reg-2","gi":2,"name":"Projekte","label":"Projekte","color":"#a78bfa","typ":"hauptregion","parent":null,"count":5,"pos":[-138.05,139.61,-120.29],"auto":false,"quelle":"beispiel"},{"id":"reg-3","gi":3,"name":"Technik","label":"Technik","color":"#22d3ee","typ":"hauptregion","parent":null,"count":5,"pos":[7.38,83.43,193.91],"auto":false,"quelle":"beispiel"},{"id":"reg-4","gi":4,"name":"Alltag","label":"Alltag","color":"#34d399","typ":"hauptregion","parent":null,"count":5,"pos":[132.42,17.43,-184.62],"auto":false,"quelle":"beispiel"},{"id":"reg-5","gi":5,"name":"Ideen","label":"Ideen","color":"#fbbf24","typ":"hauptregion","parent":null,"count":5,"pos":[-218.7,-19.91,29.34],"auto":false,"quelle":"beispiel"},{"id":"reg-6","gi":6,"name":"Reisen","label":"Reisen","color":"#f472b6","typ":"hauptregion","parent":null,"count":5,"pos":[167.0,-80.19,121.2],"auto":false,"quelle":"beispiel"},{"id":"reg-7","gi":7,"name":"Garten","label":"Garten","color":"#84cc16","typ":"hauptregion","parent":null,"count":4,"pos":[-43.14,-141.23,-155.93],"auto":false,"quelle":"beispiel"},{"id":"reg-8","gi":8,"name":"Musik","label":"Musik","color":"#fb7185","typ":"hauptregion","parent":null,"count":4,"pos":[-60.42,-185.65,90.33],"auto":false,"quelle":"beispiel"}],"regionen":[{"id":"reg-0","gi":0,"name":"Start","label":"Start","color":"#e2e8f0","typ":"hauptregion","parent":null,"count":1,"pos":[0.0,0.0,0.0],"auto":false,"quelle":"beispiel"},{"id":"reg-1","gi":1,"name":"Wissen","label":"Wissen","color":"#38bdf8","typ":"hauptregion","parent":null,"count":5,"pos":[103.25,185.87,3.62],"auto":false,"quelle":"beispiel"},{"id":"reg-2","gi":2,"name":"Projekte","label":"Projekte","color":"#a78bfa","typ":"hauptregion","parent":null,"count":5,"pos":[-138.05,139.61,-120.29],"auto":false,"quelle":"beispiel"},{"id":"reg-3","gi":3,"name":"Technik","label":"Technik","color":"#22d3ee","typ":"hauptregion","parent":null,"count":5,"pos":[7.38,83.43,193.91],"auto":false,"quelle":"beispiel"},{"id":"reg-4","gi":4,"name":"Alltag","label":"Alltag","color":"#34d399","typ":"hauptregion","parent":null,"count":5,"pos":[132.42,17.43,-184.62],"auto":false,"quelle":"beispiel"},{"id":"reg-5","gi":5,"name":"Ideen","label":"Ideen","color":"#fbbf24","typ":"hauptregion","parent":null,"count":5,"pos":[-218.7,-19.91,29.34],"auto":false,"quelle":"beispiel"},{"id":"reg-6","gi":6,"name":"Reisen","label":"Reisen","color":"#f472b6","typ":"hauptregion","parent":null,"count":5,"pos":[167.0,-80.19,121.2],"auto":false,"quelle":"beispiel"},{"id":"reg-7","gi":7,"name":"Garten","label":"Garten","color":"#84cc16","typ":"hauptregion","parent":null,"count":4,"pos":[-43.14,-141.23,-155.93],"auto":false,"quelle":"beispiel"},{"id":"reg-8","gi":8,"name":"Musik","label":"Musik","color":"#fb7185","typ":"hauptregion","parent":null,"count":4,"pos":[-60.42,-185.65,90.33],"auto":false,"quelle":"beispiel"}],"meta":{"version":"6.0","ordnung_quelle":"beispiel","hauptregionen":9,"unternetzwerke":0,"cross_buendel":0,"cross_links":23,"centroid":[0,0,0],"base_hub_radius":222.0}};</script>
+<script>/* netz.js – baut das offene 3D-Nervennetz als reine Zahlenfelder (keine Anzeige, keine Kamera).
+   Von innen nach außen: Kern → Hauptbündel → Regions-Hubs → Dendriten.
+   Jede Faser: Punkte + Bereich A/B + Verlauf t (0..1) + Zufallswert + Helligkeit + Breite.
+   Art: 0 Hauptbündel (Kern→Region), 1 Dendrit, 2 Querbahn (Region↔Region), 3 Kernhaar */
+function baueNetz(D) {
+  let saat = 20261222;
+  const z = () => { saat |= 0; saat = saat + 0x6D2B79F5 | 0; let t = Math.imul(saat ^ saat >>> 15, 1 | saat);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const pm = a => (z() * 2 - 1) * a;
+  const V = (x, y, zz) => new THREE.Vector3(x, y, zz);
+  const richtung = () => { const u = pm(1), a = z() * 6.2832, s = Math.sqrt(1 - u * u); return V(s * Math.cos(a), u, s * Math.sin(a)); };
+  const quer = d => { const h = Math.abs(d.y) < .9 ? V(0, 1, 0) : V(1, 0, 0); const u = h.cross(d).normalize(); return [u, d.clone().cross(u).normalize()]; };
+
+  const G = D.groups, N = D.nodes, L = D.links, anz = G.length;
+
+  /* ---------- Aufbau im Raum: handgesetzt, unregelmäßig und tief gestaffelt (kein Kreis) ---------- */
+  const RAUM = V(720, 430, 480);                       /* bis hierhin reichen die äußersten Dendriten */
+  const ORTE = [[-262, 128, 40], [-48, 176, -200], [178, 138, 110], [322, 6, -130], [262, -178, 20],
+                [44, -182, -90], [-292, -178, -60], [-335, -34, -20], [-190, -46, -235]];
+  const knoten = G.map((g, i) => {
+    if (!i) return V(0, 0, 0);
+    const o = ORTE[(i - 1) % ORTE.length], f = 1 - .22 * ((i - 1) / ORTE.length | 0);
+    return V(o[0] * f, o[1] * f, o[2] * f);
+  });
+
+  /* Wie stark werden Bahnen wirklich genutzt? Echte Querverbindungen + zuletzt geänderte Notizen */
+  const grad = new Uint16Array(N.length), nutzung = new Float32Array(anz), paare = {};
+  const juengste = Math.max(...N.map(n => n.u || 0));
+  N.forEach(n => { nutzung[n.g] += 1 + 2 * Math.exp(-(juengste - (n.u || 0)) / 6048e5); });
+  L.forEach(([a, b]) => { grad[a]++; grad[b]++; const p = N[a].g, q = N[b].g; nutzung[p] += .12; nutzung[q] += .12;
+    if (p !== q) { const s = Math.min(p, q) + '_' + Math.max(p, q); paare[s] = (paare[s] || 0) + 1; } });
+  const nMax = Math.max(...nutzung.slice(1)), pMax = Math.max(1, ...Object.values(paare));
+  const gMax = Math.max(1, ...grad);
+  const kraft = i => .22 + .78 * nutzung[i] / nMax;
+  const wichtig = i => Math.sqrt(grad[i] / gMax);      /* 0 = Einzelnotiz, 1 = größte Sammelnotiz */
+
+  /* ---------- Notizen als Knoten: Wolke um den Hub, danach auseinandergeschoben, damit jede zu treffen ist ---------- */
+  /* START_HIER ist der gelbe Kern selbst: genau in der Mitte, kein eigener Punkt daneben */
+  let kernNotiz = N.findIndex(n => !n.g && /start[ _-]?hier/i.test(n.roh || n.n)); if (kernNotiz < 0) kernNotiz = N.findIndex(n => !n.g);
+  const subMitte = {};
+  const notizPos = N.map((n, i) => {
+    const H = knoten[n.g]; if (!n.g) { const p = richtung().multiplyScalar(34 + z() * 14); return i === kernNotiz ? p.set(0, 0, 0) : p; }
+    const s = n.g + ':' + n.s;
+    if (!subMitte[s]) subMitte[s] = H.clone().add(richtung().multiplyScalar(36));
+    return subMitte[s].clone().add(richtung().multiplyScalar(16 + 36 * Math.sqrt(z()) * (1 - .5 * wichtig(i))));
+  });
+  const ABST = 27;
+  for (let r = 0; r < 90; r++) {
+    for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) { const d = notizPos[j].clone().sub(notizPos[i]), l = d.length() || .01;
+      if (l < ABST) { d.multiplyScalar((ABST - l) * .5 / l); notizPos[i].sub(d); notizPos[j].add(d); } }
+    N.forEach((n, i) => { if (i === kernNotiz) { notizPos[i].set(0, 0, 0); return; } if (!n.g) return; const p = notizPos[i], H = knoten[n.g], d = p.clone().sub(H), l = d.length() || .01;
+      if (l < 25) p.copy(H).addScaledVector(d, 25 / l); else if (l > 84) p.copy(H).addScaledVector(d, 84 / l); });
+  }
+
+  const fasern = [], enden = [], synapsen = [];
+  const faser = (p, a, b, art, t0, t1, hell, breit) => fasern.push({ p, a, b, art, t0, t1, hell, breit, s: z() });
+
+  /* zackig-organische Bahn: wiederholtes Verschieben der Mittelpunkte */
+  function zack(A, B, stufen, amp) {
+    let p = [A, B];
+    for (let s = 0; s < stufen; s++, amp *= .56) {
+      const neu = [p[0]];
+      for (let i = 1; i < p.length; i++) neu.push(p[i - 1].clone().add(p[i]).multiplyScalar(.5).addScaledVector(richtung(), amp), p[i]);
+      p = neu;
+    }
+    return p;
+  }
+
+  /* weich gekrümmte Bahn mit feinem Zittern */
+  function bahn(P0, P3, bauch, n, zitter) {
+    const d = P3.clone().sub(P0), len = d.length(); d.normalize();
+    const [u, v] = quer(d), w = z() * 6.2832, r1 = bauch * Math.pow(z(), .62), r2 = r1 * (.55 + z() * .8), w2 = w + pm(.8);
+    const a = P0.clone().addScaledVector(d, len * (.22 + z() * .16)).addScaledVector(u, Math.cos(w) * r1).addScaledVector(v, Math.sin(w) * r1);
+    const b = P0.clone().addScaledVector(d, len * (.62 + z() * .18)).addScaledVector(u, Math.cos(w2) * r2).addScaledVector(v, Math.sin(w2) * r2);
+    const k = new THREE.CubicBezierCurve3(P0, a, b, P3), f1 = 9 + z() * 9, f2 = 22 + z() * 18, h1 = z() * 6.28, h2 = z() * 6.28, aus = [];
+    for (let i = 0; i <= n; i++) { const t = i / n, q = k.getPoint(t), e = Math.sin(Math.PI * t) * zitter;
+      q.addScaledVector(u, e * (Math.sin(t * f1 + h1) + .45 * Math.sin(t * f2 + h2))).addScaledVector(v, e * (Math.cos(t * f1 * .9 + h2) + .45 * Math.sin(t * f2 * 1.1 + h1)));
+      aus.push(q); }
+    return aus;
+  }
+
+  /* Dendrit: jeder Ast biegt sich, knickt leicht und teilt sich weiter */
+  function ast(p, d, len, stufe, t0, ber, art, hell, maxStufe) {
+    const n = 9 + (z() * 5 | 0), pkt = [p.clone()], t1 = Math.min(1, t0 + (1 - t0) * (stufe >= maxStufe ? 1 : .36 + z() * .16));
+    const q = p.clone(), dir = d.clone(), dreh = richtung().multiplyScalar(.09 + z() * .14);
+    for (let i = 0; i < n; i++) {
+      dir.add(dreh).add(V(pm(.20), pm(.20), pm(.20))).normalize();
+      const gl = Math.hypot(q.x / RAUM.x, q.y / RAUM.y, q.z / RAUM.z);   /* am Rand sanft zurückbiegen */
+      if (gl > .90) dir.addScaledVector(V(q.x / RAUM.x, q.y / RAUM.y, q.z / RAUM.z).normalize(), -Math.min(.6, (gl - .90) * 4)).normalize();
+      q.addScaledVector(dir, len / n); pkt.push(q.clone());
+      if (stufe < maxStufe && i > 2 && z() < .12)
+        ast(q, dir.clone().add(richtung().multiplyScalar(.85)).normalize(), len * (.45 + z() * .35), stufe + 1, t0 + (t1 - t0) * (i / n), ber, art, hell * .72, maxStufe);
+    }
+    faser(pkt, ber, ber, art, t0, t1, hell, stufe === 0 && z() < .12 ? .75 : 0);
+    if (stufe < maxStufe) { const k = z() < .35 ? 3 : 2;
+      for (let i = 0; i < k; i++) ast(q, dir.clone().add(richtung().multiplyScalar(.66)).normalize(), len * (.62 + z() * .36), stufe + 1, t1, ber, art, hell * .80, maxStufe);
+    } else if (z() < .40) enden.push({ p: q.clone(), g: ber, t: .80, s: z(), art });
+  }
+
+  /* offene Querbahn zwischen zwei Orten: weicher Bogen leicht zur Mitte hin, nie durch den Kern */
+  function tief(A, B, n, streu) {
+    const m = A.clone().add(B).multiplyScalar(.5), ab = A.distanceTo(B);
+    const zug = m.length() < 120 ? m.clone().add(richtung().multiplyScalar(ab * .28)) : m.clone().multiplyScalar(.70);
+    const a = A.clone().lerp(zug, .62).add(V(pm(streu), pm(streu), pm(streu))), b = B.clone().lerp(zug, .62).add(V(pm(streu), pm(streu), pm(streu)));
+    const k = new THREE.CubicBezierCurve3(A, a, b, B), f = 8 + z() * 10, h = z() * 6.28, aus = [];
+    for (let i = 0; i <= n; i++) { const t = i / n, e = Math.sin(Math.PI * t) * 1.6, p = k.getPoint(t); p.x += e * Math.sin(t * f + h); p.y += e * Math.cos(t * f * .9 + h); aus.push(p); }
+    return aus;
+  }
+
+  for (let i = 1; i < anz; i++) {
+    const H = knoten[i], aus = H.clone().normalize(), len = H.length(), k = kraft(i);
+    const [u, v] = quer(aus), bogen = u.clone().multiplyScalar(pm(1)).addScaledVector(v, pm(1)).normalize().multiplyScalar(len * .17);
+    /* Hauptbündel: fächert in mehrere lockere Teilstränge auf, die sich erst am Hub wieder sammeln */
+    const leit = new THREE.CubicBezierCurve3(V(0, 0, 0), aus.clone().multiplyScalar(len * .28).add(bogen), aus.clone().multiplyScalar(len * .70).addScaledVector(bogen, .72), H);
+    const TEILE = 6, straenge = [];
+    for (let s = 0; s < TEILE; s++) { const w = s / TEILE * 6.2832 + pm(.5), r = 38 + z() * 62 + 26 * k;
+      straenge.push({ o0: richtung().multiplyScalar(9 + z() * 20), o1: richtung().multiplyScalar(16 + z() * 34),
+        om: u.clone().multiplyScalar(Math.cos(w) * r).addScaledVector(v, Math.sin(w) * r), f: 6 + z() * 10, h: z() * 6.28 }); }
+    const buendel = (j, hell, breit, punkte) => {
+      const S = straenge[j % TEILE], o0 = richtung().multiplyScalar(z() * 8).add(S.o0), o1 = richtung().multiplyScalar(z() * 11).add(S.o1);
+      const om = richtung().multiplyScalar(z() * 17).add(S.om), h = S.h + pm(.7), pkt = [];
+      for (let s = 0; s <= punkte; s++) { const t = s / punkte, b = Math.sin(Math.PI * t), p = leit.getPoint(t);
+        p.addScaledVector(o0, (1 - t) * (1 - t)).addScaledVector(o1, t * t * (1 - t) * 3).addScaledVector(om, b);
+        p.addScaledVector(u, b * (5 * Math.sin(t * S.f + h) + 1.4 * Math.sin(t * 31 + h * 3))).addScaledVector(v, b * (5 * Math.cos(t * S.f * .8 + h) + 1.4 * Math.cos(t * 27 + h * 2))); pkt.push(p); }
+      faser(pkt, 0, i, 0, 0, 1, hell, breit);
+    };
+    const nStamm = Math.round(48 + 96 * k);
+    for (let j = 0; j < nStamm; j++) buendel(j, (.17 + .16 * k) * (.4 + z() * .9), 0, 48);
+    const nDick = Math.round(2 + 3 * k);
+    for (let j = 0; j < nDick; j++) buendel(j, .13 + .09 * k, .6 + .6 * k * z(), 56);
+    /* Dendriten: vom Hub weit nach außen, in alle Richtungen */
+    const nAst = Math.round(46 + 32 * k);
+    for (let j = 0; j < nAst; j++) {
+      const d = richtung().addScaledVector(aus, .55).normalize();
+      ast(H.clone().addScaledVector(d, 3), d, 44 + z() * 84, 0, 0, i, 1, .48 + .20 * k, 3);
+    }
+    /* Seitenäste entlang der Teilstränge: füllen den Raum zwischen Kern und Hub */
+    for (let j = 0; j < 30; j++) { const S = straenge[j % TEILE], t = .26 + z() * .62, p = leit.getPoint(t).addScaledVector(S.om, Math.sin(Math.PI * t));
+      ast(p, richtung().addScaledVector(aus, .3).normalize(), 24 + z() * 44, 1, .30, i, 1, .22 + .10 * k, 3); }
+  }
+  /* Geflecht zwischen den Regionen: Anzahl, Stärke und Helligkeit folgen den echten Verknüpfungen (paare); ohne Verknüpfung bleibt nur ein Hauch */
+  const querMax = Math.max(1, ...Object.entries(paare).filter(([k]) => !k.startsWith('0_')).map(([, v]) => v));
+  for (let i = 1; i < anz; i++) for (let j = i + 1; j < anz; j++) {
+    const w = Math.sqrt((paare[i + '_' + j] || 0) / querMax), viele = w ? Math.round(3 + 15 * w) : 1;
+    if (w > .4) for (let q = 0; q < Math.round(1 + 3 * w); q++) faser(tief(knoten[i].clone().add(richtung().multiplyScalar(z() * 26)), knoten[j].clone().add(richtung().multiplyScalar(z() * 26)), 40, 22), i, j, 2, 0, 1, .10 + .14 * w, .5 + .7 * w);
+    for (let q = 0; q < viele; q++) {
+      const A = knoten[i].clone().add(richtung().multiplyScalar(24 + z() * 108)), B = knoten[j].clone().add(richtung().multiplyScalar(24 + z() * 108));
+      if (A.clone().add(B).length() < 130) A.add(richtung().multiplyScalar(90));
+      const p = zack(A, B, 5, A.distanceTo(B) * .13), hell = w ? (.06 + .17 * w) * (.7 + z() * .6) : .05;
+      faser(p, i, j, 2, 0, 1, hell, 0);
+      for (let s = 0; s < 4; s++) { const at = 2 + (z() * (p.length - 4) | 0), t = at / (p.length - 1);
+        ast(p[at], richtung(), 15 + z() * 30, 2, t, t < .5 ? i : j, 1, hell * 1.5, 3); }
+    }
+  }
+  /* Hintergrund-Dendriten in der Farbe der nächsten Region, bis in alle vier Ecken */
+  const SPALTEN = 15, ZEILEN = 9;
+  for (let q = 0; q < SPALTEN * ZEILEN * 5; q++) {
+    const p = V(((q % SPALTEN + z()) / SPALTEN * 2 - 1) * 790, (((q / SPALTEN | 0) % ZEILEN + z()) / ZEILEN * 2 - 1) * 470, -330 + z() * 430);
+    let g = 1, best = 1e9; for (let i = 1; i < anz; i++) { const l = Math.hypot(p.x - knoten[i].x, p.y - knoten[i].y) + z() * 70; if (l < best) { best = l; g = i; } }
+    if (p.length() < 150) p.setLength(150 + z() * 90);
+    const zurHeimat = knoten[g].clone().sub(p).normalize();
+    ast(p, richtung().addScaledVector(zurHeimat, .5).normalize(), 30 + z() * 52, 1, .5, g, 1, .21 + z() * .15, 3);
+  }
+  /* Kernhaare: kurze goldene Ausläufer in alle Richtungen */
+  for (let j = 0; j < 80; j++) { const d = richtung(); ast(d.clone().multiplyScalar(5 + z() * 8), d, 10 + z() * 20, 1, 0, 0, 3, .24, 3); }
+
+  /* Notiz an ihre Region anbinden: viel verknüpfte Notizen bekommen kräftigere Stränge und eigene Dendriten */
+  N.forEach((n, i) => {
+    if (!n.g) return;
+    const w = wichtig(i), H = knoten[n.g], P = notizPos[i];
+    for (let j = 0; j < 2 + Math.round(w * 7); j++) faser(bahn(H, P, 9 + 9 * w, 18, .8), n.g, n.g, 1, 0, .34, .40 + .35 * w, 0);
+    if (w > .45) { faser(bahn(H, P, 5, 24, .5), n.g, n.g, 1, 0, .30, .30 + .36 * w, .6 + .8 * w);
+      for (let j = 0; j < Math.round(w * 9); j++) { const d = richtung(); ast(P.clone().addScaledVector(d, 3), d, 14 + z() * 20, 2, .25, n.g, 1, .24 + .20 * w, 3); } }
+  });
+
+  /* Echte Verknüpfungen der Notizen */
+  L.forEach(([a, b]) => {
+    const p = N[a].g, q = N[b].g;
+    if (p === q) { faser(bahn(notizPos[a], notizPos[b], 12, 16, .7), p, p, 1, .1, .4, .26, 0); return; }
+    const w = paare[Math.min(p, q) + '_' + Math.max(p, q)] / pMax;
+    const A = notizPos[a], B = notizPos[b];
+    for (let j = 0; j < (w > .5 ? 2 : 1); j++) faser(tief(A, B, 36, 18), p, q, 2, 0, 1, .07 + .17 * w, 0);
+  });
+
+  /* winzige Synapsen-Pünktchen entlang der Stränge */
+  fasern.forEach(f => {
+    if (z() > (f.art === 0 ? .9 : f.art === 2 ? .8 : f.art === 3 ? .1 : .13)) return;
+    const s = f.p.length - 1, j = 1 + (z() * (s - 1) | 0), t = f.t0 + (f.t1 - f.t0) * j / s;
+    synapsen.push({ p: f.p[j], g: f.art === 2 ? (t < .5 ? f.a : f.b) : f.b, t, s: f.s, art: f.art });
+  });
+
+  /* Mischen: eine niedrigere Qualitätsstufe zeichnet einfach weniger, aber überall gleichmäßig */
+  for (let i = fasern.length - 1; i > 0; i--) { const j = z() * (i + 1) | 0; [fasern[i], fasern[j]] = [fasern[j], fasern[i]]; }
+
+  /* Felder packen: Haarlinien und Bänder */
+  let nL = 0, nB = 0, iB = 0;
+  fasern.forEach(f => { const s = f.p.length - 1; if (f.breit) { nB += (s + 1) * 2; iB += s * 6; } else nL += s * 2; });
+  const feld = n => ({ pos: new Float32Array(n * 3), info: new Float32Array(n * 4), look: new Float32Array(n * 2) });
+  const li = feld(nL), ba = feld(nB); ba.dir = new Float32Array(nB * 3); ba.rand = new Float32Array(nB * 2); ba.index = new Uint32Array(iB);
+  let l = 0, b = 0, x = 0;
+  const setze = (F, o, f, j) => { const s = f.p.length - 1, q = f.p[j], t = f.t0 + (f.t1 - f.t0) * j / s;
+    F.pos[o * 3] = q.x; F.pos[o * 3 + 1] = q.y; F.pos[o * 3 + 2] = q.z;
+    F.info[o * 4] = t; F.info[o * 4 + 1] = f.a; F.info[o * 4 + 2] = f.b; F.info[o * 4 + 3] = f.s;
+    F.look[o * 2] = f.hell; F.look[o * 2 + 1] = f.art; };
+  fasern.forEach(f => { const s = f.p.length - 1;
+    if (!f.breit) { for (let j = 0; j < s; j++) { setze(li, l++, f, j); setze(li, l++, f, j + 1); } return; }
+    for (let j = 0; j <= s; j++) { const d = f.p[Math.min(s, j + 1)].clone().sub(f.p[Math.max(0, j - 1)]).normalize();
+      for (let r = -1; r < 2; r += 2) { setze(ba, b, f, j); ba.dir.set([d.x, d.y, d.z], b * 3); ba.rand.set([r, f.breit], b * 2); b++; }
+      if (j < s) { const o = b - 2; ba.index.set([o, o + 1, o + 2, o + 1, o + 3, o + 2], x); x += 6; } }
+  });
+
+  const nachbarn = N.map(() => new Set()); L.forEach(([a, b]) => { if (a !== b) { nachbarn[a].add(b); nachbarn[b].add(a); } });
+  return { tief, kernNotiz, nachbarn: nachbarn.map(s => [...s]), knoten, notizPos, grad, wichtig, linien: li, baender: ba, enden, synapsen, kraft: G.map((_, i) => i ? kraft(i) : 1),
+    zahlen: { fasern: fasern.length, segmente: nL / 2 + iB / 6, enden: enden.length }, paare };
+}</script>
+<script>/* szene.js – zeichnet das Netz: Shader, Notizknoten, Verknüpfungen, Kern, Bloom, Kamera, Qualitätsstufen.
+   Von außen genutzt: S.impuls(), S.fokus(), S.waehleNotiz(), S.hover(), S.pause, S.alarm(), S.modus, S.aufSchirm(), S.messwerte() */
+function baueSzene(D, netz, leinwand) {
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const MESSEN = /[?&]messen/.test(location.search);
+  const R = new THREE.WebGLRenderer({ canvas: leinwand, antialias: false, alpha: false, powerPreference: 'high-performance' });
+  const gl = R.getContext(); R.autoClear = true; R.setClearColor(0x000000, 1);
+  const szene = new THREE.Scene(), kam = new THREE.PerspectiveCamera(45, 1, 1, 9000);
+  const linear = h => { const c = new THREE.Color(h); c.convertSRGBToLinear(); return new THREE.Vector3(c.r, c.g, c.b); };
+
+  const farben = []; for (let i = 0; i < 16; i++) farben.push(linear(D.groups[i] ? D.groups[i].color : '#818cf8'));
+  farben[0] = linear('#ffc55c');
+  const U = {
+    uZeit: { value: 0 }, uFarbe: { value: farben }, uPuls: { value: new Float32Array(16).fill(-9) }, uStark: { value: new Float32Array(16) },
+    uAkt: { value: new Float32Array(16) }, uFokus: { value: -1 }, uFokusMix: { value: 0 }, uAlarm: { value: 0 }, uAlarmBer: { value: -1 },
+    uAbst: { value: 560 }, uSchirm: { value: new THREE.Vector2(1, 1) }, uPunkt: { value: 1 }, uRuhe: { value: ruhig ? 0 : 1 }, uArbeit: { value: 0 }, uFaser: { value: .088 }, uAst: { value: 2.2 }, uKern: { value: .66 }, uWahl: { value: 0 }, uWachs: { value: 0 }, uHover: { value: 0 }, uSyn: { value: 9 }, uZiel: { value: 0 }, uAn: { value: 0 }, uZielStoss: { value: 0 }, uKernWahl: { value: 0 }, uKernLicht: { value: 0 }, uKernStoss: { value: 0 }, uStoss: { value: new Array(16).fill(0) },
+    uAtem: { value: 0 }, uLast: { value: .25 }, uNeben: { value: new Float32Array(32) }, uZug: { value: 0 }, uZugBer: { value: -1 }, uZugZiel: { value: new THREE.Vector3() }
+  };
+
+  /* ---------- gemeinsamer Shaderkern: Farbe, Verlauf, Lichtimpuls, Alarm ---------- */
+  const KERN = `
+    uniform float uZeit,uFokus,uFokusMix,uAlarm,uAlarmBer,uAbst,uRuhe,uFaser,uAst,uWahl,uArbeit; uniform vec3 uFarbe[16]; uniform float uPuls[16],uStark[16],uAkt[16]; uniform vec2 uNeben[16];
+    /* Komet: weicher, leicht breiterer Kopf, dahinter ein langer Schweif (d>0 = hinter dem Kopf) */
+    float komet(float d,float lang){ return d<0.? exp(-d*d*180.) : .45*exp(-d*d*40.)+.55*exp(-d*lang); }
+    float front(float t,float s){ return komet(s-t,3.4)*1.05; }
+    float haupt(float t,float s){ return komet(s-t,3.0)*1.3; }
+    float klein(float t,float s){ return komet(s-t,6.0)*.7; }
+    vec3 wiege(vec3 p,float t,float s){ return p + uRuhe*t*(.9+t*2.2)*vec3(sin(uZeit*.23+s*6.28+p.y*.021),cos(uZeit*.20+s*9.1+p.x*.019),sin(uZeit*.18+s*4.7+p.z*.02)); }
+    /* Tiefe: vorne hell und satt, hinten gedämpft und blasser */
+    vec3 tiefung(vec3 c,float tiefe){ float d=tiefe-uAbst, hinten=clamp((d-40.)/300.,0.,1.);
+      c=mix(c,vec3(dot(c,vec3(.25,.50,.25)))*vec3(.78,.93,1.22),hinten*.55); return c*clamp(1.04-d/(d>0.?330.:390.),.18,1.65); }
+    /* rgb = Licht (HDR, additiv) */
+    vec3 licht(float t,float a,float b,float s,float hell,float art,float tiefe){
+      int A=int(a+.5),B=int(b+.5); float verlauf; vec3 c;
+      if(art<.5){ c=mix(uFarbe[0]*1.35,uFarbe[B],smoothstep(.05,.58,t)); verlauf=(.52+.50*pow(abs(t-.5)*2.,2.2))*smoothstep(.0,.26,t); }
+      else if(art<1.5){ c=mix(uFarbe[A],uFarbe[A]*.34+vec3(.004,.010,.042),smoothstep(.45,1.,t)); verlauf=pow(1.-t*.86,1.5)*uAst; }
+      else if(art<2.5){ c=mix(uFarbe[A],uFarbe[B],t); verlauf=.35+.65*pow(abs(t-.5)*2.,1.6); }
+      else { c=mix(vec3(1.3,.80,.28),vec3(.45,.13,.015),t); verlauf=pow(1.-t,1.5)*.9; }
+      bool kernhaar=art>2.5;
+      /* nicht jede Faser trägt denselben Impuls: so entstehen einzelne Schweife, die leicht versetzt laufen */
+      float l=hell*verlauf*uFaser*.55, p=0., versatz=(fract(s*5.17)-.5)*.10, traegt=mix(.30,1.35,step(.56,fract(s*3.31)));
+      if(art<.5) p=haupt(t,uPuls[B]+versatz)*uStark[B]*traegt;
+      else if(art<1.5) p=(.55*front(t,(uPuls[A]-.94)*.8+versatz)*uStark[A]+.5*klein(t,uNeben[A].x+versatz*2.4)*uNeben[A].y)*traegt;
+      else if(art<2.5) p=.55*(front(t,(uPuls[A]-1.)*.8)*uStark[A]+front(1.-t,(uPuls[B]-1.)*.8)*uStark[B])*traegt;
+      else p=.7*uStark[0]*front(t,uPuls[0]+versatz);
+      float akt=(art<.5?uAkt[B]:max(uAkt[A],uAkt[B]*step(1.5,art)));
+      l*=1.+akt*.65;
+      float zu=(art<.5||kernhaar)? (b==uFokus?1.:0.) : max(a==uFokus?1.:0.,(art>1.5&&b==uFokus)?.7:0.);
+      /* selektives Licht: was gerade nicht arbeitet, tritt ins Dunkel zurück */
+      float daneben=kernhaar?.3:1.-akt;
+      l*=mix(1.,mix(.22,.74,zu),uFokusMix)*mix(1.,.45,uWahl*daneben)*mix(1.,.45,uArbeit*(1.-uFokusMix)*daneben);
+      /* Schweif: warmes Gelb am Kern, entlang der Bahn in die Farbe des Bereichs, nie weiss */
+      vec3 schweif=art<.5? mix(uFarbe[0]*1.25,uFarbe[B],smoothstep(.10,.70,t)) : art<1.5? uFarbe[A] : c;
+      /* leises, unregelmäßiges Schimmern nur in den Nebenfasern eines arbeitenden Bereichs */
+      float glimm=0.; if(art>.5&&art<1.5){ float w=.5+.27*sin(uZeit*1.3+s*40.+t*7.)+.23*sin(uZeit*.71+s*91.-t*11.); glimm=.28*w*w*uAkt[A]*uRuhe*(1.-t*.55)*(hell+.25); }
+      c=c*l + schweif*(p*(hell+.24)*.72*mix(1.,.6,uFokusMix*zu)*max(verlauf,.22) + glimm*.55);
+      /* Alarm: alles kippt nach Rot, die betroffene Region glüht */
+      float g=dot(c,vec3(.35,.45,.30)); float flack=.80+.20*sin(uZeit*${ruhig ? '0.' : '7.'}+s*3.);
+      float zuA=(art<.5||kernhaar)? (b==uAlarmBer?1.:0.) : max(a==uAlarmBer?1.:0.,(art>1.5&&b==uAlarmBer)?.7:0.);
+      float gl=(g*1.15+hell*verlauf*.075)*flack*(.60+.38*zuA); vec3 rot=vec3(1.0,.028,.03)*gl+vec3(.30,.16,.08)*min(gl*gl,.7);
+      c=mix(c,rot,uAlarm);
+      return tiefung(c,tiefe);
+    }
+    float frei(float tiefe){ return smoothstep(35.,170.,tiefe); }   /* direkt vor der Linse verschwinden Fasern weich */`;
+  const VTEIL = `attribute vec4 info; attribute vec2 look; centroid varying vec3 vL;`;
+  const add = o => new THREE.ShaderMaterial(Object.assign({ uniforms: U, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }, o));
+
+  const geo = (F, extra) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(F.pos, 3));
+    g.setAttribute('info', new THREE.BufferAttribute(F.info, 4)); g.setAttribute('look', new THREE.BufferAttribute(F.look, 2)); if (extra) extra(g); return g; };
+
+  const haare = new THREE.LineSegments(geo(netz.linien), add({
+    vertexShader: VTEIL + KERN + `void main(){ vec4 mv=modelViewMatrix*vec4(wiege(position,look.y<.5||look.y>1.5?sin(info.x*3.14)*.6:info.x,info.w),1.); vL=licht(info.x,info.y,info.z,info.w,look.x,look.y,-mv.z)*frei(-mv.z); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `centroid varying vec3 vL; void main(){ gl_FragColor=vec4(max(vL,0.),1.); }` }));
+  const baender = new THREE.Mesh(geo(netz.baender, g => { g.setAttribute('dir', new THREE.BufferAttribute(netz.baender.dir, 3)); g.setAttribute('rand', new THREE.BufferAttribute(netz.baender.rand, 2)); g.setIndex(new THREE.BufferAttribute(netz.baender.index, 1)); }), add({
+    side: THREE.DoubleSide,
+    vertexShader: VTEIL + `attribute vec3 dir; attribute vec2 rand; uniform vec2 uSchirm; varying float vR;` + KERN + `void main(){
+      vec3 p=wiege(position,look.y<.5?sin(info.x*3.14)*.6:info.x,info.w); vec4 mv=modelViewMatrix*vec4(p,1.); vec4 c=projectionMatrix*mv, d=projectionMatrix*modelViewMatrix*vec4(p+dir,1.);
+      vec2 r=normalize((d.xy/d.w-c.xy/c.w)*uSchirm+1e-6); float dick=look.y<.5?.45+.75*pow(abs(info.x-.5)*2.,2.):pow(1.-info.x,.8);
+      float px=max(1.0,rand.y*dick*uSchirm.y/max(40.,-mv.z)*.52);
+      /* Ader-Effekt: das Band wölbt sich dort, wo der Impuls gerade läuft */
+      int A=int(info.y+.5),B=int(info.z+.5); float vs=(fract(info.w*5.17)-.5)*.10, wo=look.y<.5?uPuls[B]+vs:look.y<1.5?(uPuls[A]-.94)*.8+vs:(uPuls[A]-1.)*.8, st=look.y<.5?uStark[B]:look.y<2.5?uStark[A]:0.;
+      px*=1.+(look.y<.5?.9:.35)*min(st,1.)*exp(-(wo-info.x)*(wo-info.x)*40.)*step(.56,fract(info.w*3.31)); c.xy+=vec2(-r.y,r.x)*rand.x*px/uSchirm*c.w; vR=rand.x;
+      vL=licht(info.x,info.y,info.z,info.w,look.x,look.y,-mv.z)*.85*frei(-mv.z); gl_Position=c; }`,
+    fragmentShader: `centroid varying vec3 vL; varying float vR; void main(){ gl_FragColor=vec4(max(vL,0.)*max(0.,1.-vR*vR),1.); }` }));
+
+  /* ---------- Leuchtpunkte: Regionen, Notizen, Faserenden, Staub ---------- */
+  const P = { pos: [], info: [], look: [], gr: [] };
+  const punkt = (p, t, g, s, hell, art, groesse, kern) => { P.pos.push(p.x, p.y, p.z); P.info.push(t, g, g, s); P.look.push(hell, art); P.gr.push(groesse, kern); };
+  netz.enden.forEach((e, i) => i % 4 || punkt(e.p, e.t * .72, e.g, e.s, 1.1, e.art, 1. + e.s * 1.3, .5));
+  netz.synapsen.forEach((e, i) => punkt(e.p, e.t, e.g, e.s, e.art === 0 ? 1.9 : 2.7, e.art, i % 9 ? .8 + (i % 5) * .16 : 2.0, .5));
+  for (let i = 0; i < 420; i++) { const r = 340 + Math.random() * 620, a = Math.random() * 6.28, u = Math.random() * 2 - 1, s = Math.sqrt(1 - u * u);
+    punkt(new THREE.Vector3(r * s * Math.cos(a), r * u * .7, r * s * Math.sin(a) - 160), .6, 1 + (i % (D.groups.length - 1)), Math.random(), .5, 1, 1.3, .3); }
+  for (let i = 1; i < netz.knoten.length; i++) punkt(netz.knoten[i], .0, i, .3, 1.05, 1, 13 + 11 * netz.kraft[i], 2);
+  const pg = new THREE.BufferGeometry(); [['position', P.pos, 3], ['info', P.info, 4], ['look', P.look, 2], ['gr', P.gr, 2]].forEach(([n, f, k]) => pg.setAttribute(n, new THREE.Float32BufferAttribute(f, k)));
+  const punkte = new THREE.Points(pg, add({
+    vertexShader: VTEIL + `attribute vec2 gr; uniform float uPunkt; varying float vK;` + KERN + `void main(){ vec4 mv=modelViewMatrix*vec4(wiege(position,gr.y>.9?0.:(look.y<.5||look.y>1.5?sin(info.x*3.14)*.6:info.x),info.w),1.);
+      vL=licht(info.x,info.y,info.z,info.w,look.x,look.y,-mv.z); vK=gr.y; float an=1.;
+      if(gr.y>1.5){ int G=int(info.y+.5); float k=uAkt[G]; an=(1.+.14*k+.05*sin(uZeit*${ruhig ? '0.' : '1.1'}+info.y*2.))*mix(1.,.62,uFokusMix*(1.-k));
+        vL*=1.+.25*k; }   /* aktiver Hub: satt in seiner Farbe, nicht weiß */
+      gl_PointSize=clamp(gr.x*an*2.3*uPunkt/max(30.,-mv.z),1.2,gr.y>1.5?420.:11.); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `centroid varying vec3 vL; varying float vK; void main(){ vec2 q=gl_PointCoord*2.-1.; float d=dot(q,q); if(d>1.) discard; float r=sqrt(d);
+      float m=dot(vL,vec3(.33)); vec3 c; if(vK>1.5){ c=vL*(exp(-d*18.)*1.9+exp(-r*4.)*.6*(1.-r)) + vec3(m)*exp(-d*80.)*.8; } else c=(vL+vec3(m)*.3)*exp(-d*4.)*1.35; gl_FragColor=vec4(c*(1.-d),1.); }` }));
+
+  /* ---------- Notizen: jede ein eigener, anklickbarer Knoten ---------- */
+  const NN = D.nodes.length, ng = new THREE.BufferGeometry(), np = new Float32Array(NN * 3), ni = new Float32Array(NN * 3), wahlFeld = new THREE.BufferAttribute(new Float32Array(NN), 1), hovFeld = new THREE.BufferAttribute(new Float32Array(NN), 1), zielFeld = new THREE.BufferAttribute(new Float32Array(NN), 1);
+  const notizGroesse = i => 2.5 + 5.8 * Math.pow(netz.wichtig(i), 1.35);
+  D.nodes.forEach((n, i) => { netz.notizPos[i].toArray(np, i * 3); ni.set([n.g, (i * .618) % 1, i === netz.kernNotiz ? 0 : notizGroesse(i)], i * 3); });
+  const juengste = D.nodes.reduce((m, n) => Math.max(m, n.u || 0), 0);
+  ng.setAttribute('frisch', new THREE.Float32BufferAttribute(D.nodes.map(n => n.u ? Math.exp(-(juengste - n.u) / 6048e5) : .35), 1));
+  ng.setAttribute('position', new THREE.BufferAttribute(np, 3)); ng.setAttribute('ni', new THREE.BufferAttribute(ni, 3)); ng.setAttribute('wahl', wahlFeld); ng.setAttribute('hov', hovFeld); ng.setAttribute('ziel', zielFeld);
+  const notizen = new THREE.Points(ng, add({
+    vertexShader: `attribute vec3 ni; attribute float wahl,hov,ziel,frisch; uniform float uPunkt,uHover,uSyn,uZiel,uAn,uZielStoss,uStoss[16]; varying vec3 vC; varying vec4 vW;` + KERN + `void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); int G=int(ni.x+.5);
+      float eigen=ni.x==uFokus?1.:0., hell=mix(1.,mix(.22,.68,eigen),uFokusMix); hell=mix(hell,wahl>.1?1.15:.24,uWahl);
+      /* Ankunft: kurzer Stoß in Helligkeit und Größe, wenn der Impuls genau diesen Knoten erreicht */
+      float zg=ziel>.9?uZiel:ziel>.1?uAn:0., da=uSyn-1.-(wahl-.4)/3., blitz=wahl>.1&&wahl<.9?smoothstep(-.25,.10,da)*exp(-max(da,0.)*2.2)*uWahl:0.; blitz=max(blitz,ziel>.1&&ziel<.9?uZielStoss:0.); hell=max(hell*(1.+.7*blitz+.35*uStoss[G]),zg*1.45*(1.+.3*blitz));
+      /* Notizen des arbeitenden Bereichs schwellen nacheinander sanft an und ab */
+      float puf=uAkt[G]*uRuhe*pow(max(0.,sin(uZeit*1.15+ni.y*43.)),4.); hell*=1.+.45*puf;
+      float w=clamp((ni.z-2.5)/5.8,0.,1.); hell*=1.+hov*uHover*.8; hell*=mix(.74,1.22,frisch);
+      vC=mix(uFarbe[G],vec3(1.,.07,.06),uAlarm*.8)*hell*(.95+.45*w); vW=vec4(max(zg,wahl>.9?uWahl:hov>.9?uHover*.6:0.),w,hell,uPunkt);
+      float nahe=clamp(1.12-(-mv.z-uAbst)/440.,.34,1.35); vW.z=hell*nahe; vC*=nahe;
+      vC*=mix(vec3(1.),vec3(1.2,1.,.78),smoothstep(.45,1.,frisch)*(1.-uAlarm))*mix(vec3(1.),vec3(.84,.94,1.12),clamp((-mv.z-uAbst-40.)/300.,0.,1.));
+      float gr=ni.z*(1.+.18*eigen*uFokusMix)*(1.+.35*hov*uHover)*mix(1.,wahl>.9?2.1:wahl>.1?1.45:1.,uWahl)*(1.+.25*blitz+.7*zg+.14*uStoss[G]+.8*puf);
+      gl_PointSize=clamp(gr*2.5*uPunkt/max(40.,-mv.z),3.,170.); gl_Position=ni.z<.1?vec4(2.,2.,2.,1.):projectionMatrix*mv; }`,
+    fragmentShader: `varying vec3 vC; varying vec4 vW; uniform float uZeit,uRuhe; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); if(r>1.) discard; float w=fwidth(r)*1.2;
+      float scheibe=1.-smoothstep(.30-w,.30+w,r), hof=exp(-r*r*6.)*(1.-r);
+      vec3 c=mix(vC,vec3(1.)*vW.z,.10+.08*vW.y)*scheibe*1.35+vC*hof*(.8+.8*vW.y);
+      if(vW.x>.02){ float R=.62+.05*sin(uZeit*2.2)*uRuhe; c+=vec3(1.,.80,.42)*(1.-smoothstep(w,w*2.2,abs(r-R)-.02))*1.6*vW.x; }
+      gl_FragColor=vec4(c,1.); }` }));
+
+  /* ---------- leuchtende Verknüpfungen der gewählten Notiz ---------- */
+  const linkMat = add({ side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 dir; attribute vec4 lk; attribute vec2 gb; uniform float uAlarm,uSyn; uniform vec2 uSchirm; uniform vec3 uFarbe[16]; varying vec3 vC; varying vec4 vK;
+      void main(){ vec4 mv=modelViewMatrix*vec4(position,1.), c=projectionMatrix*mv, d=projectionMatrix*modelViewMatrix*vec4(position+dir,1.);
+        vec2 r=normalize((d.xy/d.w-c.xy/c.w)*uSchirm+1e-6); float px=clamp(1.7*uSchirm.y/max(60.,-mv.z),3.,10.)*lk.w, dp=uSyn-lk.z-lk.x; px*=1.+.45*exp(-dp*dp*45.);   /* Ader-Effekt: die Faser wölbt sich dort, wo der Impuls gerade ist */ c.xy+=vec2(-r.y,r.x)*lk.y*px/uSchirm*c.w;
+        vC=mix(uFarbe[int(gb.x+.5)],uFarbe[int(gb.y+.5)],smoothstep(.1,.9,lk.x)); vC=mix(vC,vec3(1.,.10,.07),uAlarm*.75); vK=lk; gl_Position=c; }`,
+    fragmentShader: `varying vec3 vC; varying vec4 vK; uniform float uWachs,uWahl,uSyn; void main(){ float q=1.-vK.y*vK.y; q=pow(max(q,0.),2.);
+      float d=uSyn-vK.z-vK.x, puls=d<0.?exp(-d*d*180.):.45*exp(-d*d*40.)+.55*exp(-d*2.4);   /* ein einziger Lichtimpuls, danach ruhiges Leuchten */
+      vec3 c=vC*.5+mix(vec3(1.,.66,.20),vC,smoothstep(.10,.70,vK.x))*puls*.72;
+      gl_FragColor=vec4(c*q*vK.w*(1.-smoothstep(uWachs-.12,uWachs,vK.x+vK.z))*uWahl,1.); }` });
+  linkMat.uniforms = U;
+  /* dieselbe Vorlage, sanfter: Vorschau beim Darüberfahren */
+  const zartMat = linkMat.clone(); zartMat.uniforms = { uSchirm: U.uSchirm, uFarbe: U.uFarbe, uAlarm: U.uAlarm, uWachs: { value: 3 }, uWahl: { value: 0 }, uSyn: { value: 9 } };
+  /* dritte Ausführung: der Weg eines Live-Ereignisses von der Quelle zum Ziel */
+  const strangMat = linkMat.clone(); strangMat.uniforms = { uSchirm: U.uSchirm, uFarbe: U.uFarbe, uAlarm: U.uAlarm, uWachs: { value: 0 }, uWahl: { value: 0 }, uSyn: { value: 9 } };
+  const strang = new THREE.Mesh(new THREE.BufferGeometry(), strangMat); strang.visible = false;
+  /* Lichtstoß am Regions-Hub, sobald ein Impuls ihn erreicht */
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(D.groups.flatMap((_, i) => (netz.knoten[i] || new THREE.Vector3()).toArray()), 3)); sg.setAttribute('nr', new THREE.Float32BufferAttribute(D.groups.map((_, i) => i), 1));
+  const stoesse = new THREE.Points(sg, add({
+    vertexShader: `attribute float nr; uniform float uStoss[16],uPunkt,uAlarm; uniform vec3 uFarbe[16]; varying vec3 vC; void main(){ int G=int(nr+.5); float s=G==0?0.:uStoss[G]; vec4 mv=modelViewMatrix*vec4(position,1.); vC=mix(uFarbe[G],vec3(1.,.10,.07),uAlarm*.75)*s; gl_PointSize=clamp((30.+18.*s)*2.5*uPunkt/max(40.,-mv.z),3.,220.); gl_Position=s<.01?vec4(2.,2.,2.,1.):projectionMatrix*mv; }`,
+    fragmentShader: `varying vec3 vC; void main(){ float r=length(gl_PointCoord*2.-1.); if(r>1.) discard; gl_FragColor=vec4(vC*(exp(-r*r*4.)*(1.-r)*.7),1.); }` })); stoesse.material.uniforms = U;
+  const zart = new THREE.Mesh(new THREE.BufferGeometry(), zartMat); zart.visible = false;
+  const links = new THREE.Mesh(new THREE.BufferGeometry(), linkMat); links.visible = false;
+  const faeden = (i, liste) => liste.map(j => ({ A: netz.notizPos[i], B: netz.notizPos[j], ga: D.nodes[i].g, gb: D.nodes[j].g }));
+  function linksBauen(st, ziel = links, breit = 1) {
+    const pos = [], dir = [], lk = [], gb = [], idx = [], stark = Math.max(.5, Math.min(1, Math.sqrt(14 / Math.max(1, st.length)))) * breit; let o = 0;
+    st.forEach((f, k) => { const A = f.A, B = f.B, ab = Math.max(1, A.distanceTo(B)); let w;
+      if (ab > 130 && A.lengthSq() > 1 && B.lengthSq() > 1) w = netz.tief(A, B, 40, 8);
+      else { const m = A.clone().add(B).multiplyScalar(.5).add(new THREE.Vector3(Math.sin(k * 2.4), Math.cos(k * 2.4), Math.sin(k * 1.3)).multiplyScalar(ab * .16)); w = new THREE.QuadraticBezierCurve3(A, m, B).getPoints(32); }
+      const n = w.length - 1;
+      w.forEach((p, s) => { const d = w[Math.min(n, s + 1)].clone().sub(w[Math.max(0, s - 1)]).normalize();
+        for (let r = -1; r < 2; r += 2) { pos.push(p.x, p.y, p.z); dir.push(d.x, d.y, d.z); lk.push(s / n, r, (k * .618) % 1 * .12 + (f.nach || 0), stark); gb.push(f.ga, f.gb); }
+        if (s < n) idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); o += 2; }); });
+    const g = new THREE.BufferGeometry(); [['position', pos, 3], ['dir', dir, 3], ['lk', lk, 4], ['gb', gb, 2]].forEach(([n, f, k]) => g.setAttribute(n, new THREE.Float32BufferAttribute(f, k))); g.setIndex(idx);
+    ziel.geometry.dispose(); ziel.geometry = g; ziel.visible = st.length > 0;
+  }
+
+  /* ---------- Kern: warmes Licht aus der Mitte, atmet ruhig ---------- */
+  const kern = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), add({
+    vertexShader: `varying vec2 vQ; uniform float uAtem,uLast,uRuhe,uKernWahl,uKernStoss; void main(){ vQ=position.xy*2.; vec4 mv=modelViewMatrix*vec4(0.,0.,0.,1.); mv.xy+=position.xy*310.*(1.+(.11+.03*uLast)*sin(uAtem)*uRuhe+.04*uKernWahl+.14*uKernStoss); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `varying vec2 vQ; uniform float uZeit,uAlarm,uFokusMix,uRuhe,uKern,uWahl,uKernWahl,uKernLicht,uKernStoss,uAtem,uLast; uniform float uStark[16];
+      void main(){ float r=length(vQ); if(r>1.) discard; float atem=sin(uAtem)*uRuhe, puls=1.+(.20+.08*uLast)*atem+.18*uStark[0]+.4*uKernStoss;
+        vec3 c=vec3(1.,.80,.42)*exp(-r*r*700.)*2.6 + vec3(1.,.58,.14)*exp(-r*r*130.)*.55 + vec3(1.,.40,.05)*exp(-r*r*30.)*.09;
+        /* Corona: Ausläufer quellen mit dem Atem nach aussen und ziehen sich zurück */
+        float w=atan(vQ.y,vQ.x+1e-5), z1=sin(w*3.+uAtem*.25+1.3*sin(w*2.-uAtem*.17)), z2=sin(w*5.-uAtem*.19+1.5*sin(w+uAtem*.13));
+        float reich=.205+.045*atem+.042*z1+.022*z2, q=r/reich;
+        c+=vec3(1.,.50,.09)*exp(-q*q*2.3)*smoothstep(.03,.17,r)*(.34+.04*sin(r*24.-uAtem*2.+z2))*(1.+.35*uLast);
+        c*=(1.+.55*uKernWahl)*mix(vec3(1.),vec3(1.07,1.,.84),uKernWahl)*mix(vec3(1.),vec3(1.08,.95,.8),smoothstep(.45,1.,uLast));
+        c=mix(c,vec3(1.,.11,.08)*(exp(-r*r*700.)*2.+exp(-r*r*130.)*.6+exp(-r*r*30.)*.14)*(.86+.14*sin(uZeit*5.*uRuhe)),uAlarm);
+        gl_FragColor=vec4(c*puls*uKern*(1.-r*r)*mix(1.,mix(.38,1.,uKernLicht),uFokusMix)*mix(1.,mix(.3,1.,uKernLicht),uWahl),1.); }` }));
+
+  /* ---------- hauchzarte Nebel-Aura und kreisender Lichtstaub je Bereich (Kern ausgenommen) ---------- */
+  const ag = new THREE.BufferGeometry(), aPos = [], aEcke = [], aNr = [], aIdx = [];
+  const sbPos = [], sbBahn = [], sbNr = [], zufall = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  D.groups.forEach((_, i) => { const h = netz.knoten[i]; if (!i || !h) return; const o = aPos.length / 3;
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(e => { aPos.push(h.x, h.y, h.z); aEcke.push(...e); aNr.push(i); }); aIdx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    for (let k = 0; k < 70; k++) { const z = i * 97 + k * 4; sbPos.push(h.x, h.y, h.z); sbNr.push(i);
+      sbBahn.push(20 + 52 * zufall(z), 6.283 * zufall(z + 1), 3.1416 * zufall(z + 2), (.035 + .075 * zufall(z + 3)) * (k % 7 ? 1 : -1)); } });
+  [['position', aPos, 3], ['ecke', aEcke, 2], ['nr', aNr, 1]].forEach(([n, f, k]) => ag.setAttribute(n, new THREE.Float32BufferAttribute(f, k))); ag.setIndex(aIdx);
+  const aura = new THREE.Mesh(ag, add({ side: THREE.DoubleSide,
+    vertexShader: `attribute vec2 ecke; attribute float nr; uniform float uStoss[16],uAkt[16],uFokus,uFokusMix,uWahl,uAlarm,uAbst; uniform vec3 uFarbe[16]; varying vec3 vC; varying vec3 vE;
+      void main(){ int G=int(nr+.5); vec4 mv=modelViewMatrix*vec4(position,1.); float tiefe=clamp(1.1-(-mv.z-uAbst)/500.,.35,1.1); mv.xy+=ecke*(96.+130.*uAkt[G]);
+        float s=(.026+.040*uAkt[G]+.018*uStoss[G])*mix(1.,nr==uFokus?1.:.35,uFokusMix)*mix(1.,.45,uWahl);
+        vC=mix(uFarbe[G],vec3(1.,.08,.06),uAlarm*.75)*s*tiefe; vE=vec3(ecke,nr); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `varying vec3 vC; varying vec3 vE; uniform float uZeit,uRuhe; void main(){ float r=length(vE.xy); if(r>1.) discard; float t=uZeit*uRuhe;
+      float n=.8+.2*sin(vE.x*3.1+t*.11+vE.z)*sin(vE.y*2.7-t*.09+vE.z*1.7); gl_FragColor=vec4(vC*exp(-r*r*3.2)*(1.-r*r)*n,1.); }` })); aura.material.uniforms = U;
+  const sb = new THREE.BufferGeometry();
+  [['position', sbPos, 3], ['bahn', sbBahn, 4], ['nr', sbNr, 1]].forEach(([n, f, k]) => sb.setAttribute(n, new THREE.Float32BufferAttribute(f, k)));
+  const staub = new THREE.Points(sb, add({
+    vertexShader: `attribute vec4 bahn; attribute float nr; uniform float uZeit,uRuhe,uPunkt,uAbst,uFokus,uFokusMix,uWahl,uAlarm,uZug,uZugBer,uAkt[16]; uniform vec3 uFarbe[16],uZugZiel; varying vec3 vC;
+      void main(){ int G=int(nr+.5); float r=bahn.x*(1.-.09*uAkt[G]), w=bahn.y+uZeit*uRuhe*bahn.w, a=bahn.y*3.7;
+        vec3 o=vec3(cos(w),sin(w)*sin(bahn.z),sin(w)*cos(bahn.z))*r; o.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*o.xz;
+        vec3 p=position+o; if(abs(nr-uZugBer)<.5) p=mix(p,uZugZiel,uZug*(.10+.12*fract(bahn.y*7.)));
+        vec4 mv=modelViewMatrix*vec4(p,1.); float tiefe=clamp(1.05-(-mv.z-uAbst)/300.,.2,1.4);
+        vC=mix(uFarbe[G],vec3(1.,.08,.06),uAlarm*.75)*(.30+.22*fract(bahn.y*3.3)+.2*uAkt[G])*tiefe*mix(1.,nr==uFokus?1.:.3,uFokusMix)*mix(1.,.4,uWahl);
+        gl_PointSize=clamp((1.6+1.4*fract(bahn.y*5.1))*2.5*uPunkt/max(40.,-mv.z),1.5,9.); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `varying vec3 vC; void main(){ float r=length(gl_PointCoord*2.-1.); if(r>1.) discard; gl_FragColor=vec4(vC*(1.-r*r),1.); }` })); staub.material.uniforms = U;
+
+  const alle = [aura, haare, baender, kern, punkte, staub, zart, links, strang, stoesse, notizen]; alle.forEach((o, i) => { o.frustumCulled = false; o.renderOrder = i; szene.add(o); });
+  /* ---------- Bildkette: Szene (HDR, 4× geglättet) → UnrealBloomPass → Ausgabe ---------- */
+  const zielbild = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false });
+  const K = new THREE.EffectComposer(R, zielbild); K.renderTarget2.samples = 4;
+  const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(4, 4), .36, .82, .60);
+  [bloom.renderTargetBright, ...bloom.renderTargetsHorizontal, ...bloom.renderTargetsVertical].forEach(t => { t.texture.type = THREE.HalfFloatType; });
+  const ausgabe = new THREE.ShaderPass({ uniforms: { tDiffuse: { value: null }, uZeit: U.uZeit, uAlarm: U.uAlarm, uLicht: { value: 1 }, uSeite: { value: 1.7 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uZeit,uAlarm,uLicht,uSeite;
+      vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+      float rausch(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+      void main(){ vec3 c=clamp(texture2D(tDiffuse,vUv).rgb,0.,60.)*uLicht; float m=max(c.r,max(c.g,c.b)); if(m>.85) c*=(.85+(m-.85)/(1.+(m-.85)*2.5))/m;   /* sehr helle Stellen behalten ihre Farbe */
+        vec2 q=(vUv-.5)*vec2(uSeite,1.); float r=length(q);
+        c*=1.-smoothstep(.78,1.45,r)*.28;                                   /* Rand läuft ins Schwarz */
+        float v=max(c.r-c.g*.4,0.); v=v/(1.+v*.55); c=mix(c,vec3(1.,.035,.045)*pow(v,1.3)*.60+vec3(.55,.30,.18)*pow(v*.52,3.)+c.g*vec3(.5,.8,.8),uAlarm);   /* Alarm: dunkles Rot in der Fläche, helle Fasern glühen */
+        c=c*c/(c+.013); c=max(mix(vec3(dot(c,vec3(.3,.5,.2))),c,1.12),0.);         /* Schwarz bleibt schwarz, Farben satter */
+        c=pow(aces(c*1.02),vec3(1./2.2));
+        vec3 grund=vec3(5.,6.,10.)/255.; grund+=mix(vec3(.010,.006,.012),vec3(.085,.004,.010),uAlarm)*exp(-r*r*3.2);
+        grund=mix(grund,vec3(.12,.0,.012),uAlarm*smoothstep(.45,1.05,r)*(.55+.45*sin(uZeit*${ruhig ? '0.' : '3.4'})));
+        c=grund+c*(1.-grund); gl_FragColor=vec4(c+(rausch(gl_FragCoord.xy)-.5)/200.,1.); }` });
+  /* ShaderPass kopiert die Werte: Zeit und Alarm wieder mit der Szene teilen; kein Puffertausch, nur renderTarget2 ist geglaettet */
+  ausgabe.uniforms.uZeit = U.uZeit; ausgabe.uniforms.uAlarm = U.uAlarm; ausgabe.needsSwap = false;
+  K.addPass(new THREE.RenderPass(szene, kam)); K.addPass(bloom); K.addPass(ausgabe);
+
+  /* ---------- Qualität: passt sich nur nach unten an, wenn das Gerät nicht mitkommt ---------- */
+  const STUFEN = [{ n: 'hoch', pr: 2, an: 1 }, { n: 'mittel', pr: 1, an: .72 }, { n: 'niedrig', pr: .75, an: .42 }];
+  let stufe = 0;
+  function groesse() {
+    const b = innerWidth, h = innerHeight, S = STUFEN[stufe], pr = Math.min(devicePixelRatio || 1, S.pr);
+    R.setPixelRatio(pr); R.setSize(b, h, false); K.setPixelRatio(pr); K.setSize(b, h);
+    kam.aspect = b / h; kam.updateProjectionMatrix(); ausgabe.uniforms.uSeite.value = b / h;
+    U.uSchirm.value.set(b * pr, h * pr); U.uPunkt.value = h * pr / (2 * Math.tan(kam.fov * Math.PI / 360)) / 2;
+    haare.geometry.setDrawRange(0, 2 * Math.floor(netz.linien.pos.length / 6 * S.an));
+  }
+  const setzeStufe = i => { stufe = Math.max(0, Math.min(2, i)); groesse(); };
+  addEventListener('resize', groesse); groesse();
+
+  /* ---------- Kamera: gedämpfte Fahrt, ruhiges Schweben, Maus/Finger ---------- */
+  const S = { modus: 'ruhe', regler: { U, bloom, ausgabe: ausgabe.uniforms }, stufen: STUFEN, setzeStufe, get stufe() { return STUFEN[stufe].n; } };
+  const ziel = new THREE.Vector3(), zielSoll = new THREE.Vector3(), rt = new THREE.Vector3(), up = new THREE.Vector3();
+  let gier = ruhig ? 0 : -.5, neig = .10, abst = ruhig ? 1 : 1.6, gierSoll = 0, neigSoll = .10, schweb = 0, abstSoll = 1, zoom = 1, dreh = 0, handGier = 0, handNeig = 0, fokusBer = -1, versatz = 0, versatzSoll = 0;
+  const grundAbst = () => 625 * Math.max(1, 1.2 / kam.aspect);
+  S.pause = false;
+  let zx = 0, zy = 0, px = 0, py = 0, ziehtBis = 0;
+  S.zeigerLage = (x, y) => { zx = x; zy = y; };
+  S.gesamt = () => { fokusBer = -1; S.waehleNotiz(-1); handGier = handNeig = 0; zoom = 1; dreh = 0; schweb = 0; };
+  S.fokus = i => { fokusBer = i; U.uFokus.value = i >= 0 ? i : U.uFokus.value; handGier = handNeig = 0; zoom = 1; };
+  /* Notiz wählen: Nachbarn hervorheben, Linien wachsen lassen, Kamera so stellen, dass alle ins Bild passen */
+  let wahl = -1, wahlSoll = 0; const wahlMitte = new THREE.Vector3(); let wahlWeit = 0;
+  S.waehleNotiz = i => { wahl = i; wahlSoll = i >= 0 ? 1 : 0; if (i < 0) return;
+    const w = wahlFeld.array, nb = netz.nachbarn[i], A = netz.notizPos[i]; w.fill(0); nb.forEach((j, k) => { w[j] = .4 + (k * .618) % 1 * .36; }); w[i] = 1; wahlFeld.needsUpdate = true;
+    linksBauen(faeden(i, nb)); S.synapse(); S.neben(D.nodes[i].g); S.stoss(D.nodes[i].g, U.uZeit.value, .45); S.zieh(A, D.nodes[i].g); U.uWachs.value = ruhig ? 1.5 : 0; U.uWahl.value = Math.max(U.uWahl.value, .15);
+    wahlMitte.copy(A); if (nb.length) { const m = new THREE.Vector3(); nb.forEach(j => m.add(netz.notizPos[j])); wahlMitte.lerp(m.divideScalar(nb.length), .5); }
+    const weiten = nb.map(j => wahlMitte.distanceTo(netz.notizPos[j])).concat(wahlMitte.distanceTo(A)).sort((a, b) => a - b); wahlWeit = weiten[Math.floor((weiten.length - 1) * .9)];
+    handGier = handNeig = 0; zoom = 1; };
+  S.gewaehlt = () => wahl; S.notizRadius = i => notizGroesse(i);
+  S.zoom = f => { ziehtBis = U.uZeit.value + 1.5; zoom = Math.max(.35, Math.min(3.8, zoom * f)); };
+  /* Darüberfahren: Verbindungen leuchten sanft auf, ohne Auswahl und ohne Kamerafahrt */
+  let hov = -1;
+  S.hover = i => { if (i === hov) return; hov = i; if (i < 0 || i === wahl) return;
+    const h = hovFeld.array; h.fill(0); netz.nachbarn[i].forEach(j => { h[j] = .6; }); h[i] = 1; hovFeld.needsUpdate = true; linksBauen(faeden(i, netz.nachbarn[i]), zart, .72); };
+  S.drehe = (x, y) => { ziehtBis = U.uZeit.value + 1.5; handGier -= x; handNeig = Math.max(-1.1, Math.min(1.1, handNeig + y)); };
+
+  const pulse = [];
+  S.impuls = (i, warn, runden) => { const n = runden || 1, ab = U.uZeit.value; pulse.push({ i, ab, n, warn: !!warn }); if (i > 0) S.zieh(netz.knoten[i], i);
+    for (let k = 0; k < n; k++) { const an = ab + k * RUNDE + LAUF; S.stoss(i, an, 1); S.neben(i, an); } };   /* nach LAUF Sekunden ist der Kopf am Ziel */
+  let alarmSoll = 0, schwenk = 0; S.alarm = (an, ber) => { alarmSoll = an ? 1 : 0; if (an) { U.uAlarmBer.value = ber; if (!(S.halt && S.halt())) schwenk = 1; } };   /* offener Chat/Tresor/Suche: nie wegschwenken */
+  /* Nebenadern: kleine Impulse, die von einem Bereich nach aussen laufen */
+  const nebenListe = [];
+  S.neben = (r, ab) => { if (!ruhig && r > 0) nebenListe.push({ r, ab: ab === undefined ? U.uZeit.value : ab }); };
+  function nebenRechnen() { const a = U.uNeben.value, t = U.uZeit.value; a.fill(0);
+    for (let k = nebenListe.length; k--;) { const e = nebenListe[k], d = t - e.ab; if (d > 3.2) nebenListe.splice(k, 1); else if (d > 0 && d * .55 - .03 >= 0) { a[e.r * 2] = d * .55 - .03; a[e.r * 2 + 1] = Math.min(1, d / .5) * Math.min(1, (3.2 - d) / 1.1); } } }
+  /* Lichtstaub zieht kurz zum aktiven Knoten */
+  let zugRoh = 0; S.zieh = (p, g) => { if (ruhig || !p) return; U.uZugZiel.value.copy(p); U.uZugBer.value = g; zugRoh = 1; };
+  /* Herzschlag: echte Serverlast in Prozent, ohne Wert sanfter Standard */
+  let lastSoll = .25; S.last = p => { lastSoll = typeof p === 'number' && isFinite(p) ? Math.max(0, Math.min(1, p / 100)) : .25; };
+  /* Synapse: ein Lichtimpuls läuft einmal über die Fasern der gewählten Notiz */
+  S.synapse = () => { U.uSyn.value = ruhig ? 9 : -.12; };
+  /* Ankunft eines Impulses: Bereich oder Kern pulsiert kurz auf. ab = Szenenzeit der Ankunft */
+  const stossListe = [], KN = netz.kernNotiz, weich = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, stossForm = d => weich((d + .3) / .4) * Math.exp(-Math.max(d - .1, 0) * 2);
+  S.stoss = (r, ab, s) => { if (!ruhig) stossListe.push({ r, ab, s }); };
+  function stossRechnen(dt) { const a = U.uStoss.value, t = U.uZeit.value; a.fill(0);
+    for (let q = stossListe.length; q--;) { const e = stossListe[q], d = t - e.ab; if (d > 3.2) stossListe.splice(q, 1); else if (d > 0) a[e.r] = Math.max(a[e.r], e.s * weich(d / .5) * Math.exp(-Math.max(d - .5, 0) * 1.5)); }
+    if (KN < 0) return; const nr = wahl >= 0 ? netz.nachbarn[wahl].indexOf(KN) : -1, zf = zielFeld.array[KN], zu = (u, soll) => { u.value += (soll - u.value) * Math.min(1, dt * 5); };
+    zu(U.uKernWahl, wahl === KN ? 1 : hovFeld.array[KN] * U.uHover.value * .6); zu(U.uKernLicht, wahl === KN || nr >= 0 ? 1 : 0);
+    U.uKernStoss.value = Math.max(a[0], nr >= 0 ? stossForm(U.uSyn.value - 1 - (nr * .618) % 1 * .12) : 0, zf > .1 && zf < .9 ? U.uZielStoss.value : 0); }
+  /* Strang: Weg eines Live-Ereignisses. Ein Ende ist eine Notiz (Nummer) oder ein Bereich ({ r: Nummer }); der dritte Wert 1 = zweite Etappe */
+  let strangAb = -99, strangLang = 1;
+  S.strang = (strecken, warte) => { if (!strecken.length) return; const ort = x => typeof x === 'number' ? { p: netz.notizPos[x], g: D.nodes[x].g } : { p: netz.knoten[x.r], g: x.r };
+    linksBauen(strecken.map(([a, b, nach]) => { const p = ort(a), q = ort(b); return { A: p.p, B: q.p, ga: p.g, gb: q.g, nach: nach || 0 }; }), strang, 1.15);
+    const h = zielFeld.array; h.fill(0); strecken.forEach(([a, b]) => { if (typeof b === 'number') h[b] = .5; if (typeof a === 'number') h[a] = 1; }); zielFeld.needsUpdate = true;
+    strangLang = 1 + Math.max(...strecken.map(s => s[2] || 0)); strangAb = U.uZeit.value + (warte || 0);
+    strecken.forEach(([, b, nach]) => { const an = strangAb + (1.2 + (nach || 0)) / .6, g = ort(b).g; S.stoss(g, an, typeof b === 'number' ? .45 : 1); S.neben(g, an); });
+    const zielOrt = ort(strecken[strecken.length - 1][1]); S.zieh(zielOrt.p, zielOrt.g); };
+  function strangRechnen() { const t = U.uZeit.value - strangAb, u = strangMat.uniforms, kl = x => Math.max(0, Math.min(1, x)), an = kl(t / .35) * kl((5.6 + strangLang - t) / 1.2);
+    u.uWahl.value = U.uZiel.value = an; u.uWachs.value = ruhig ? 3 : Math.max(0, t) * 1.1; u.uSyn.value = ruhig ? 9 : Math.min(9, t * .6 - .2); U.uAn.value = an * (ruhig ? 1 : kl((u.uSyn.value - strangLang + .05) * 6)); U.uZielStoss.value = ruhig ? 0 : stossForm(u.uSyn.value - strangLang) * kl(an * 3); if (!an && t > 1) strang.visible = false; }
+  S.beruhige = () => { pulse.length = 0; strangAb = -99; stossListe.length = 0; nebenListe.length = 0; zugRoh = 0; };
+
+  /* LAUF: Sekunden vom Kern bis zum Zielbereich; danach gleitet der Schweif gebremst in die Nebenfasern aus */
+  const LAUF = 2.0, RUNDE = 2 * LAUF, ENDE = 3 * LAUF; S.LAUF = LAUF;
+  const bahn = x => -.05 + 1.05 * (x < 1 ? x * x * (2 - x) : 1 + 1.25 * (1 - Math.exp(-(x - 1) / 1.25)));
+  function pulseRechnen(z, dt) {
+    const p = U.uPuls.value, s = U.uStark.value, a = U.uAkt.value; s.fill(0); p.fill(-9);
+    for (let k = pulse.length - 1; k >= 0; k--) { const q = pulse[k], seit = z - q.ab;
+      if (seit >= (q.n - 1) * RUNDE + ENDE) { pulse.splice(k, 1); continue; }
+      const r = Math.max(0, Math.min(q.n - 1, Math.floor(seit / RUNDE))), t = seit - r * RUNDE;
+      p[q.i] = bahn(t / LAUF); s[q.i] = weich(t / .5) * weich(r < q.n - 1 ? (RUNDE - t) / .8 : (ENDE - t) / (1.4 * LAUF));
+      if (t < 1.2) { p[0] = t * 1.1; s[0] = Math.max(s[0], Math.sin(Math.PI * Math.max(0, t) / 1.2) * .8); } q.jetzt = 1; }
+    let arbeit = 0;
+    for (let i = 0; i < 16; i++) { const soll = pulse.some(q => q.i === i) || (fokusBer === i) || (i > 0 && wahl >= 0 && D.nodes[wahl].g === i) ? 1 : 0; a[i] += (soll - a[i]) * Math.min(1, dt * (soll ? 1.8 : .8)); if (i) arbeit = Math.max(arbeit, a[i]); }
+    U.uArbeit.value = arbeit;
+  }
+
+  const tmp = new THREE.Vector3();
+  S.aufSchirm = (v, aus) => { tmp.copy(v).project(kam); aus.x = (tmp.x * .5 + .5) * innerWidth; aus.y = (-tmp.y * .5 + .5) * innerHeight; aus.vorn = tmp.z < 1; aus.tiefe = kam.position.distanceTo(v); return aus; };
+  S.kamera = kam;
+
+  let hoch = 0;
+  function kameraRechnen(dt) {
+    const W = wahl >= 0 ? netz.notizPos[wahl] : null, F = W || (fokusBer >= 0 ? netz.knoten[fokusBer] : null);
+    if (F) { const eng = Math.max(1, 1.2 / kam.aspect); zielSoll.copy(W ? wahlMitte : F); gierSoll = Math.atan2(F.x, F.z + 90) + (W ? 0 : .62); neigSoll = Math.max(-.40, Math.min(.60, Math.atan2(F.y, 300)));   /* von außen auf die Region schauen */
+      abstSoll = (W ? Math.max(270, Math.min(660, 140 + wahlWeit * 2.5)) : 330) * eng; }
+    else { zielSoll.set(0, 0, 0); abstSoll = grundAbst(); neigSoll = .10;
+      if (!ruhig && !S.pause) { dreh += dt * (S.modus === 'rundflug' ? .16 : .022); schweb += dt; }   /* sanfte Drehung, Leertaste hält an */
+      gierSoll = dreh + .20 * Math.sin(schweb * .085);
+      if (schwenk && !alarmSoll && !(S.halt && S.halt())) schwenk = 0;
+      if (schwenk && U.uAlarmBer.value > 0) { const H = netz.knoten[U.uAlarmBer.value]; gierSoll = Math.atan2(H.x, H.z + 90); neigSoll = Math.max(-.30, Math.min(.45, Math.atan2(H.y, 330))); abstSoll *= .9; } }
+    if (abst < 3) abst *= grundAbst();
+    versatzSoll = F && innerWidth > 760 ? .17 : 0; const hochSoll = innerWidth <= 760 ? (F ? .21 : 0) : 0;   /* schmal: das Panel liegt unten, also rückt das Bild nach oben */
+    const w = ruhig ? 1 : 1 - Math.exp(-dt * (F ? 1.75 : 1.35));
+    ziel.lerp(zielSoll, w); let dg = gierSoll + handGier - gier; dg = Math.atan2(Math.sin(dg), Math.cos(dg)); gier += dg * w; neig += (neigSoll + handNeig - neig) * w;
+    abst *= Math.pow(abstSoll * zoom / abst, w); versatz += (versatzSoll - versatz) * w; hoch += (hochSoll - hoch) * w;
+    const frei = !ruhig && !F && U.uZeit.value > ziehtBis && Math.abs(zoom - 1) < .02 ? 1 : 0, pw = 1 - Math.exp(-dt * 2.2);
+    px += (zx * frei - px) * pw; py += (zy * frei - py) * pw;
+    const g2 = gier + px * .075, n2 = neig + py * .05;
+    kam.position.set(Math.sin(g2) * Math.cos(n2), Math.sin(n2), Math.cos(g2) * Math.cos(n2)).multiplyScalar(abst).add(ziel); kam.lookAt(ziel);
+    kam.setViewOffset(innerWidth, innerHeight, versatz * innerWidth, hoch * innerHeight, innerWidth, innerHeight);
+    kam.updateMatrixWorld(); U.uAbst.value = abst;
+    U.uFokusMix.value += ((F ? 1 : 0) - U.uFokusMix.value) * w; U.uWahl.value += (wahlSoll - U.uWahl.value) * Math.min(1, dt * 4); U.uWachs.value = Math.min(1.5, U.uWachs.value + dt * 1.1); U.uSyn.value = Math.min(9, U.uSyn.value + dt * .6); strangRechnen(); stossRechnen(dt); if (!wahlSoll && U.uWahl.value < .01) links.visible = false;
+    const hs = hov >= 0 && hov !== wahl ? 1 : 0; U.uHover.value += (hs - U.uHover.value) * Math.min(1, dt * 7); zartMat.uniforms.uWahl.value = U.uHover.value * .55; if (!hs && U.uHover.value < .02) zart.visible = false; U.uAlarm.value += (alarmSoll - U.uAlarm.value) * Math.min(1, dt * 3.2);
+  }
+
+  /* ---------- Schleife, auf 60 Bilder/s begrenzt (?messen hebt die Grenze auf) ---------- */
+  const mess = { bilder: [], cpu: [], gpu: [] }; let letzte = 0, langsam = 0, offen = [], erste = 0;
+  const TQ = MESSEN && gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  S.jedesBild = null;
+  let lauf = 0;
+  function bild(jetzt) {
+    lauf = requestAnimationFrame(bild); const roh = jetzt - letzte; if (!MESSEN && roh < 14.5) return; letzte = jetzt; if (!erste) erste = jetzt;
+    const dt = Math.min(.05, roh / 1000), t0 = performance.now(); U.uZeit.value += dt;
+    U.uLast.value += (lastSoll - U.uLast.value) * Math.min(1, dt * .4); if (!ruhig) U.uAtem.value += dt * (.80 + .75 * U.uLast.value);
+    zugRoh *= Math.exp(-dt * .9); U.uZug.value += (zugRoh - U.uZug.value) * Math.min(1, dt * 4);
+    pulseRechnen(U.uZeit.value, dt); nebenRechnen(); kameraRechnen(dt);
+    let q; if (TQ && offen.length < 4) { q = gl.createQuery(); gl.beginQuery(TQ.TIME_ELAPSED_EXT, q); }
+    K.render(dt);
+    if (q) { gl.endQuery(TQ.TIME_ELAPSED_EXT); offen.push(q); }
+    if (TQ) offen = offen.filter(x => { if (!gl.getQueryParameter(x, gl.QUERY_RESULT_AVAILABLE)) return true; if (!gl.getParameter(TQ.GPU_DISJOINT_EXT)) mess.gpu.push(gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(x); return false; });
+    if (S.jedesBild) S.jedesBild(dt);
+    if (roh < 1000) { mess.bilder.push(roh); mess.cpu.push(performance.now() - t0); }
+    if (mess.bilder.length > 1200) { mess.bilder.shift(); mess.cpu.shift(); } if (mess.gpu.length > 1200) mess.gpu.shift();
+    if (!MESSEN && jetzt - erste > 3000 && !document.hidden) { langsam = roh > 26 && roh < 400 ? langsam + 1 : Math.max(0, langsam - .5); if (langsam > 70 && stufe < 2) { langsam = 0; setzeStufe(stufe + 1); } }
+  }
+  const starten = () => { if (!lauf) { letzte = performance.now(); langsam = 0; lauf = requestAnimationFrame(bild); } };
+  /* Tab im Hintergrund: Schleife ganz anhalten, spart Akku; beim Zurückkommen nahtlos weiter */
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(lauf); lauf = 0; } else starten(); });
+  S.laeuft = () => lauf !== 0; if (!document.hidden) starten();
+
+  const mittel = f => f.length ? f.reduce((a, b) => a + b, 0) / f.length : null, rang = (f, q) => f.length ? [...f].sort((a, b) => a - b)[Math.floor((f.length - 1) * q)] : null;
+  S.messNeu = () => { mess.bilder.length = mess.cpu.length = mess.gpu.length = 0; };
+  S.messwerte = () => { const e = gl.getExtension('WEBGL_debug_renderer_info'), r = x => x == null ? null : Math.round(x * 100) / 100;
+    return { grafik: e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?', fps: r(1000 / mittel(mess.bilder)), langsamste1ProzentMs: r(rang(mess.bilder, .99)), cpuMs: r(mittel(mess.cpu)), gpuMs: r(mittel(mess.gpu)),
+      bilder: mess.bilder.length, pixel: [leinwand.width, leinwand.height], stufe: STUFEN[stufe].n, three: THREE.REVISION, ...netz.zahlen }; };
+  return S;
+}</script>
+<script>/* hud.js – Anzeige über dem Netz, Bedienung und Live-Funk (GET /live?seit=<id>).
+   Texte aus Daten und Funk kommen nur als reiner Text in die Seite, nie als HTML. */
+(function () {
+  const $ = s => document.querySelector(s), D = GEHIRN_DATEN, G = D.groups, N = D.nodes, B = document.body;
+  const neu = (tag, text, klasse) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (klasse) e.className = klasse; return e; };
+  const punkt = f => { const i = neu('i', null, 'punkt'); i.style.setProperty('--f', f); return i; };
+  const DAUER_EREIGNIS = 8500, DAUER_ALARM = 8500;
+  let S, netz, KN = -1;   /* KN: Nummer der Notiz im gelben Kern */
+
+  function start() {
+    N.forEach(n => { n.roh = n.n; n.n = n.n.replace(/_/g, ' '); });   /* nur für die Anzeige lesbarer */
+    try { netz = baueNetz(D); S = baueSzene(D, netz, $('#bild')); }
+    catch (f) { $('#laden').textContent = 'Die 3D-Anzeige startet nicht. Bitte im Browser die Hardware-Beschleunigung einschalten und neu laden.'; console.error(f); return; }
+    KN = netz.kernNotiz; if (KN >= 0) N[KN].n = 'START_HIER';   /* der gelbe Kern trägt diesen Namen */
+    kopf(); karten(); uhr(); setInterval(uhr, 1000); ruhe(); bedienung(); funk(); schilderWaehlen();
+    S.halt = bedient; S.jedesBild = dt => { kartenSetzen(dt); schilderSetzen(); }; setTimeout(() => $('#laden').classList.add('weg'), 250);
+    window.GEHIRN = { szene: S, netz, ereignis, fokus: waehle, notiz: waehleNotiz, uebersicht, alarm: fehlerTest, solo };
+    /* Chat, Tresor und Werkzeuge melden sich in GH_MODULE an und bekommen hier die gemeinsamen Helfer */
+    Object.assign(H, { $, neu, punkt, zeile, D, G, N, B, S, netz, offline: true, regionVon, waehle, waehleNotiz, uebersicht, ereignis, lauf, leuchten });
+    (window.GH_MODULE || []).forEach(f => f(H));
+  }
+
+  /* ---------- feste Anzeigen ---------- */
+  function kopf() {
+    const z = [[N.length, 'Notizen', '#ffc55c'], [D.links.length, 'Verknüpfungen', '#00d4ff'], [G.length - 1, 'Regionen', '#a855f7'], [netz.zahlen.fasern.toLocaleString('de-DE'), 'Nervenfasern', '#22c55e']];
+    z.forEach(([n, t, f]) => { const li = neu('li'), b = neu('b', n); li.append(punkt(f), b, t); $('#zahlen').append(li); });
+  }
+  function uhr() { const d = new Date(); $('#uhr').textContent = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    $('#datum').textContent = d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  const ANMELDEN = 'Bitte neu anmelden';
+  let funkStand = location.protocol === 'file:' ? 'Vorschau ohne Live-Funk' : 'Live-Funk wird gesucht';
+  function status(text, farbe) { $('#status span').textContent = text || funkStand; $('#status .punkt').style.setProperty('--f', farbe || (funkStand === 'Live-Funk verbunden' ? '#22c55e' : funkStand === ANMELDEN ? '#ffc55c' : '#97a2b6')); }
+
+  /* ---------- Karten an den Regionen, weichen einander aus ---------- */
+  const K = [];
+  function karten() {
+    G.forEach((g, i) => { if (!i) return; const k = neu('button', null, 'karte'), t = neu('span'); k.style.setProperty('--f', g.color);
+      t.append(neu('strong', g.name), neu('small', anzahl(i) + ' Notizen · ' + bezuege(i) + ' Verknüpfungen')); k.append(punkt(g.color), t); k.onclick = () => waehle(i); $('#karten').append(k);
+      K.push({ i, k, x: 0, y: 0, b: 0, h: 0, da: false }); });
+    messen(); addEventListener('resize', () => { messen(); if (S.jedesBild) schilderWaehlen(); });
+  }
+  const messen = () => K.forEach(c => { c.b = c.k.offsetWidth; c.h = c.k.offsetHeight; });
+  const anzahl = i => N.filter(n => n.g === i).length;
+  const bezuege = i => D.links.filter(([a, b]) => N[a].g === i || N[b].g === i).length;
+  const o = {}, H = window.GH = {};
+  /* Flächen, die Karten und Namensschilder freihalten */
+  const ZUSATZ = ['#werkzeug', '#telemetrie', '#chat', '#chatknopf'];
+  const flaechen = liste => liste.map(s => $(s)).filter(e => e && getComputedStyle(e).visibility !== 'hidden' && e.offsetWidth).map(e => e.getBoundingClientRect());
+  function kartenSetzen(dt) {
+    if (B.classList.contains('solo')) return;
+    const w = innerWidth, h = innerHeight, eng = w < 760, oben = eng ? 96 : 72, unten = eng ? 76 : 46;
+    const fest = flaechen(['#pille', '#uhrfeld', '#aktiv', '#alarm', ...ZUSATZ.slice(1)]), hubs = [];
+    /* Kopf und Werkzeug liegen direkt übereinander: als eine Fläche behandeln, sonst schieben sie sich die Karte gegenseitig zu */
+    const ecke = flaechen(['#kopf', ZUSATZ[0], '#sucheListe']);
+    if (ecke.length) fest.push({ left: Math.min(...ecke.map(r => r.left)), top: Math.min(...ecke.map(r => r.top)), right: Math.max(...ecke.map(r => r.right)), bottom: Math.max(...ecke.map(r => r.bottom)) });
+    K.forEach(c => { S.aufSchirm(netz.knoten[c.i], o); hubs.push([o.x, o.y]); const dx = o.x - w / 2, dy = o.y - h / 2, l = Math.hypot(dx, dy) || 1;
+      c.zx = o.x + dx / l * (c.b * .5 + (eng ? 22 : 66)) - c.b / 2; c.zy = o.y + dy / l * (eng ? 46 : 92) - c.h / 2; c.tief = o.tiefe; c.vorn = o.vorn;
+      if (fokus >= 0 && c.i === fokus) { c.zx = o.x - c.b / 2; c.zy = o.y + 46; } });
+    const halten = c => { c.zx = Math.max(10, Math.min(w - c.b - 10, c.zx)); c.zy = Math.max(oben, Math.min(h - unten - c.h, c.zy)); };
+    /* aus einer belegten Fläche auf dem kürzesten Weg heraus */
+    const raus = (c, x0, y0, x1, y1) => { const l = c.zx + c.b - x0, r = x1 - c.zx, u = c.zy + c.h - y0, d = y1 - c.zy; if (l <= 0 || r <= 0 || u <= 0 || d <= 0) return;
+      /* nur Richtungen, in denen auch Platz ist, sonst drückt der Bildrand die Karte wieder hinein */
+      const wege = [[u, 0, -u, c.zy - u >= oben], [d, 0, d, c.zy + d <= h - unten - c.h], [l, -l, 0, c.zx - l >= 10], [r, r, 0, c.zx + r <= w - c.b - 10]].filter(v => v[3]).sort((p, q) => p[0] - q[0]);
+      if (wege.length) { c.zx += wege[0][1]; c.zy += wege[0][2]; } };
+    K.forEach(halten);
+    for (let r = 0; r < 8; r++) {
+      for (let a = 0; a < K.length; a++) for (let b = a + 1; b < K.length; b++) { const p = K[a], q = K[b];
+        const ux = Math.min(p.zx + p.b, q.zx + q.b) - Math.max(p.zx, q.zx) + 14, uy = Math.min(p.zy + p.h, q.zy + q.h) - Math.max(p.zy, q.zy) + 12;
+        if (ux > 0 && uy > 0) { const s = (p.zy < q.zy ? -1 : 1) * uy / 2; p.zy += s; q.zy -= s; } }
+      K.forEach(c => { if (!eng) hubs.forEach(([x, y]) => raus(c, x - 26, y - 22, x + 26, y + 22)); fest.forEach(f => raus(c, f.left - 8, f.top - 6, f.right + 8, f.bottom + 6)); halten(c); });
+    }
+    /* letzter Durchgang nur Karte gegen Karte, damit am Ende keine zwei übereinander liegen */
+    for (let r = 0; r < 4; r++) for (let a = 0; a < K.length; a++) for (let b = a + 1; b < K.length; b++) { const p = K[a], q = K[b];
+      const ux = Math.min(p.zx + p.b, q.zx + q.b) - Math.max(p.zx, q.zx) + 10, uy = Math.min(p.zy + p.h, q.zy + q.h) - Math.max(p.zy, q.zy) + 8;
+      if (ux > 0 && uy > 0) { const s = (p.zy < q.zy ? -1 : 1) * uy / 2; p.zy += s; q.zy -= s; halten(p); halten(q); } }
+    /* liegt danach noch eine Karte auf einer festen Fläche: nächsten freien Platz neben Flächen und Karten nehmen */
+    K.forEach(c => { const zu = (x, y, f) => x < f.right + 8 && x + c.b > f.left - 8 && y < f.bottom + 6 && y + c.h > f.top - 6;
+      if (!fest.some(f => zu(c.zx, c.zy, f))) return;
+      const alle = [...fest, ...K.filter(k => k !== c).map(k => ({ left: k.zx, top: k.zy, right: k.zx + k.b, bottom: k.zy + k.h }))], xs = [c.zx], ys = [c.zy]; let best = null, weit = 1e9;
+      alle.forEach(f => { xs.push(f.right + 8, f.left - 8 - c.b); ys.push(f.bottom + 6, f.top - 6 - c.h); });
+      xs.forEach(x => { if (x < 10 || x > w - c.b - 10) return; ys.forEach(y => { if (y < oben || y > h - unten - c.h) return; const d = Math.hypot(x - c.zx, y - c.zy); if (d < weit && !alle.some(f => zu(x, y, f))) { weit = d; best = [x, y]; } }); });
+      if (best) [c.zx, c.zy] = best; });
+    const weich = 1 - Math.exp(-dt * 9), t0 = Math.min(...K.map(c => c.tief)), t1 = Math.max(...K.map(c => c.tief));
+    K.forEach(c => { if (!c.da) { c.x = c.zx; c.y = c.zy; c.da = true; } c.x += (c.zx - c.x) * weich; c.y += (c.zy - c.y) * weich;
+      const nah = 1 - (c.tief - t0) / Math.max(1, t1 - t0), sicht = !c.vorn ? 0 : fokus >= 0 ? 0 : .72 + .28 * nah;
+      c.k.style.transform = `translate3d(${Math.round(c.x)}px,${Math.round(c.y)}px,0)`; c.k.style.opacity = sicht.toFixed(2); c.k.style.visibility = sicht < .02 ? 'hidden' : ''; });
+  }
+
+  /* ---------- Region und Notiz wählen ---------- */
+  let fokus = -1, notiz = -1, vonHand = false, spur = [];
+  const datum = n => n.m ? n.m.split('-').reverse().join('.') : '';
+  /* anklickbare Zeile: Punkt in Regionsfarbe, Titel, rechts eine kurze Angabe */
+  function zeile(i, angabe) { const li = neu('li'), b = neu('button', null, 'zeile'), s = neu('span', N[i].n); b.title = N[i].n; b.append(punkt(G[N[i].g].color), s, neu('small', angabe));
+    b.onclick = () => waehleNotiz(i); b.onpointerenter = () => { zeiger = i; }; b.onpointerleave = () => { if (zeiger === i) zeiger = -1; }; li.append(b); return li; }
+  function fuellen(...teile) { const f = $('#fokus'), da = document.activeElement, drin = f.contains(da) || !!(da && da.closest('.karte')); zeiger = -1; $('#fokusInhalt').replaceChildren(...teile); f.scrollTop = 0; f.classList.add('an'); if (drin) (f.querySelector('#fokusInhalt button') || $('#zu')).focus({ preventScroll: true }); }
+  function ueberschrift(text, farbe) { const h = neu('h2'); h.append(punkt(farbe), neu('span', text)); return h; }
+  /* Pfad im Seitenpanel: jede Station ist anklickbar, die letzte ist der jetzige Ort */
+  function pfad(teile) { const nav = neu('nav', null, 'pfad'), ol = neu('ol'); nav.setAttribute('aria-label', 'Weg hierher');
+    teile.forEach(([text, tun]) => { const li = neu('li'), e = neu(tun ? 'button' : 'span', text); e.title = text; if (tun) e.onclick = tun; else if (text !== '…') e.setAttribute('aria-current', 'page'); li.append(e); ol.append(li); });
+    nav.append(ol); return nav; }
+  function zeigeRegion(i) {
+    fokus = i; notiz = -1; spur = []; S.waehleNotiz(-1); S.fokus(i); schilderWaehlen(); if (i < 1) { if ($('#fokus').contains(document.activeElement)) $('#bild').focus({ preventScroll: true }); $('#fokus').classList.remove('an'); zeiger = -1; return; }
+    const meine = N.map((n, k) => k).filter(k => N[k].g === i).sort((a, b) => N[b].u - N[a].u), u = neu('ul');
+    let quer = 0; D.links.forEach(([a, b]) => { if ((N[a].g === i) !== (N[b].g === i)) quer++; });
+    meine.forEach(k => u.append(zeile(k, datum(N[k]).slice(0, 6)))); fuellen(pfad([['Übersicht', uebersicht], [G[i].name, null]]), ueberschrift(G[i].name, G[i].color), neu('p', `${meine.length} Notizen, ${quer} Verknüpfungen zu anderen Regionen`), neu('h3', 'Notizen, zuletzt geänderte zuerst'), u);
+  }
+  function zeigeNotiz(i) {
+    const n = N[i], g = G[n.g], nb = [...netz.nachbarn[i]].sort((a, b) => (N[a].g !== n.g) - (N[b].g !== n.g) || N[a].g - N[b].g || N[a].n.localeCompare(N[b].n, 'de')), u = neu('ul');
+    notiz = i; fokus = n.g; S.fokus(n.g); S.waehleNotiz(i); schilderWaehlen();
+    const ab = Math.max(0, spur.length - 2), weg = [['Übersicht', uebersicht]];
+    if (n.g) weg.push([g.name, () => waehle(n.g)]);
+    if (ab) weg.push(['…', null]);
+    spur.slice(ab).forEach((k, m) => weg.push([N[k].n, () => { spur.length = ab + m; ende(); zeigeNotiz(k); }]));
+    weg.push([n.n, null]);
+    const zurueck = neu('button', 'Zurück', 'rueck'); zurueck.onclick = einenZurueck;
+    zurueck.title = spur.length ? 'Zurück zu ' + N[spur[spur.length - 1]].n : n.g ? 'Zurück zu ' + g.name : 'Zurück zur Übersicht';
+    nb.forEach(k => u.append(zeile(k, G[N[k].g].name)));
+    /* Notiztext und Chat-Frage: den Text gibt es nur in der Server-Fassung, die Vorschau enthält keinen */
+    const mehr = []; if (n.t) mehr.push(neu('div', n.t.length > 2400 ? n.t.slice(0, 2400) + ' …' : n.t, 'notiztext'));
+    if (H.fragen) { const f = neu('button', '💬 Im Chat danach fragen', 'rueck'); f.onclick = () => H.fragen(n); mehr.push(f); }
+    fuellen(pfad(weg), zurueck, ueberschrift(n.n, g.color), neu('p', g.name + (n.m ? ', geändert am ' + datum(n) : '')), ...mehr, neu('h3', nb.length === 1 ? 'Verknüpft mit 1 Notiz' : nb.length ? `Verknüpft mit ${nb.length} Notizen` : 'Noch keine Verknüpfungen'), u);
+  }
+  function einenZurueck() { if (spur.length) zeigeNotiz(spur.pop()); else if (notiz >= 0 && N[notiz].g) zeigeRegion(N[notiz].g); else uebersicht(); }
+  function waehle(i) { quellen = []; ende(); vonHand = i > 0; modus('uebersicht'); zeigeRegion(i); if (i > 0) S.impuls(i, false, 1); }
+  function waehleNotiz(i) { if (!N[i] || i === notiz) return; ende(); vonHand = true; modus('uebersicht'); if (notiz >= 0) { spur.push(notiz); if (spur.length > 40) spur.shift(); } zeigeNotiz(i); }
+  function uebersicht() { quellen = []; ende(); vonHand = false; modus('uebersicht'); zeigeRegion(-1); }
+
+  /* ---------- Namensschilder an den Notizknoten ---------- */
+
+  let schilder = [], quellen = [], zeiger = -1; const einzel = { i: -1, e: null };
+  function schild(i, klasse) { const e = neu('button', N[i].n, 'schild ' + (klasse || '')); e.tabIndex = -1; e.style.setProperty('--f', G[N[i].g].color); e.onclick = () => waehleNotiz(i); $('#schilder').append(e); return { i, e, b: e.offsetWidth, h: e.offsetHeight, platz: -1 }; }
+  function schilderWaehlen() {
+    $('#schilder').replaceChildren(); S.hover(-1); einzel.i = -1; einzel.e = null; const eng = innerWidth < 760;
+    const wer = notiz >= 0 ? [notiz, ...[...netz.nachbarn[notiz]].sort((a, b) => netz.grad[b] - netz.grad[a]).slice(0, eng ? 6 : 16)] : fokus > 0 ? N.map((n, i) => i).filter(i => N[i].g === fokus).sort((a, b) => netz.grad[b] - netz.grad[a]).slice(0, eng ? 8 : 22) : KN >= 0 ? [KN, ...quellen.filter(i => i !== KN)] : quellen;
+    schilder = wer.map(i => schild(i, (i === notiz ? 'gewaehlt' : '') + (i === KN ? ' kern' : '')));
+  }
+  function schilderSetzen() {
+    if (B.classList.contains('solo')) return; const w = innerWidth, h = innerHeight;
+    const belegt = [...flaechen(['#fokus', '#pille', '#kopf', '#uhrfeld', '#aktiv', '#alarm', ...ZUSATZ]), ...(fokus < 0 ? K.map(c => c.k.getBoundingClientRect()) : [])].map(r => [r.left - 6, r.top - 6, r.width + 12, r.height + 12]);
+    const frei = (x, y, b, hh) => x > 6 && y > 6 && x + b < w - 6 && y + hh < h - 6 && !belegt.some(r => x < r[0] + r[2] && x + b > r[0] && y < r[1] + r[3] && y + hh > r[1]);
+    /* der Name unter der Maus: eigenes Schild, falls dort noch keines steht */
+    if (zeiger !== einzel.i) { S.hover(zeiger); if (einzel.e) einzel.e.remove(); einzel.i = zeiger; einzel.e = null; if (zeiger >= 0 && !schilder.some(s => s.i === zeiger)) { const s = schild(zeiger, 'kurz'); einzel.e = s.e; einzel.s = s; } }
+    const alle = einzel.e ? [einzel.s, ...schilder] : zeiger >= 0 ? [...schilder].sort((a, b) => (b.i === zeiger) - (a.i === zeiger)) : schilder;
+    alle.forEach(s => { S.aufSchirm(netz.notizPos[s.i], o); s.px = o.x; s.py = o.y; s.vorn = o.vorn; });
+    alle.forEach(s => {
+      const r = s.i === KN ? 22 : 9, orte = [[s.px + r, s.py - s.h / 2], [s.px - r - s.b, s.py - s.h / 2], [s.px - s.b / 2, s.py + r], [s.px - s.b / 2, s.py - r - s.h]];
+      const folge = s.platz >= 0 ? [s.platz, 0, 1, 2, 3] : s.i === KN ? [2, 3, 0, 1] : [0, 1, 2, 3]; let k = -1; if (s.vorn && s.px > 0 && s.px < w && s.py > 0 && s.py < h) k = folge.find(f => frei(orte[f][0], orte[f][1], s.b, s.h)) ?? -1;
+      s.platz = k; s.e.classList.toggle('da', k >= 0); s.e.classList.toggle('heiss', s.i === zeiger);
+      if (k >= 0) { s.b = s.e.offsetWidth; s.h = s.e.offsetHeight; }
+      if (k >= 0) { const [x, y] = orte[k]; belegt.push([x - 8, y - 6, s.b + 16, s.h + 12]); s.e.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; }
+    });
+  }
+  /* welcher Knoten liegt unter Maus oder Finger? */
+  function treffer(x, y, weit) { let best = -1, wert = 1e9; const nb = notiz >= 0 ? new Set(netz.nachbarn[notiz]) : null;
+    N.forEach((n, i) => { S.aufSchirm(netz.notizPos[i], o); if (!o.vorn) return; const d = Math.max(0, Math.hypot(o.x - x, o.y - y) - (i === KN ? 14 : 0)); if (d > weit) return;
+      const v = d + o.tiefe * .02 + (nb ? (nb.has(i) ? 0 : 12) : fokus > 0 && n.g !== fokus ? 12 : 0); if (v < wert) { wert = v; best = i; } }); return best; }
+
+  /* ---------- Ereignisse ---------- */
+  let uhren = [], alarmBis = 0, alarmTest = false;
+  /* eine echte Störung läuft ihre Zeit durch: kein Klick, kein Test und kein Esc wischt sie weg */
+  const echterAlarm = () => !alarmTest && performance.now() < alarmBis;
+  const spaeter = (f, ms) => uhren.push(setTimeout(f, ms));
+  function ende() { if (echterAlarm()) return; uhren.forEach(clearTimeout); uhren = []; alarmBis = 0; S.alarm(false); B.classList.remove('alarm'); ruhe(); druck(null); }
+  function ruhe() { const a = $('#aktiv'); a.classList.remove('an'); B.classList.remove('meldung'); a.style.setProperty('--f', '#97a2b6'); $('#aktiv .punkt').style.setProperty('--f', '#97a2b6'); $('#aktivTitel').textContent = 'Ruhe';
+    $('#aktivText').textContent = letztes || 'Noch kein Ereignis in dieser Sitzung.'; $('#weg').querySelectorAll('li').forEach(l => l.classList.remove('da')); status(); }
+  let letztes = '';
+
+  /* gleiche Zuordnung wie im Live-Gehirn */
+  function regionVon(name) {
+    const r = String(name || '').toLowerCase().trim(); let i = G.findIndex(g => g.name.toLowerCase() === r); if (i >= 0) return i;
+    if (r) i = G.findIndex(g => g.name.toLowerCase().includes(r) || r.includes(g.name.toLowerCase())); if (i >= 0) return i;
+    const m = [[/mail|finanz/, 6], [/klingel|haus|home/, 2], [/regel|ordnung/, 5], [/bericht|nacht|waechter|wächter/, 8]].find(([x]) => x.test(r)); return Math.min(m ? m[1] : 4, G.length - 1);
+  }
+  const WEG = ['Kern', 'Bahn', 'Region', 'Fertig'], wegText = t => $('#weg').querySelectorAll('li').forEach((l, n) => { l.textContent = t[n]; l.classList.remove('da'); });
+  /* Ablauf einer Chat-Frage im selben Feld zeigen; ein Alarm hat immer Vorrang */
+  function lauf(titel, text, schritte, bis, dauer) {
+    if (performance.now() < alarmBis) return; const a = $('#aktiv'); uhren.forEach(clearTimeout); uhren = [];
+    a.classList.add('an'); B.classList.add('meldung'); a.style.setProperty('--f', '#ffc55c'); $('#aktiv .punkt').style.setProperty('--f', '#ffc55c');
+    $('#aktivTitel').textContent = titel; $('#aktivText').textContent = text || ''; wegText(schritte); $('#weg').querySelectorAll('li').forEach((l, n) => l.classList.toggle('da', n < bis));
+    if (dauer) spaeter(ruhe, dauer);
+  }
+  /* Quellen einer Chat-Antwort: ihre Regionen bekommen Impulse, ihre Namen leuchten in der Gesamtansicht */
+  function leuchten(liste) {
+    if (performance.now() < alarmBis) return; quellen = [...new Set(liste)].slice(0, innerWidth < 760 ? 4 : 10); vonHand = false; if (grund === 'rundflug') modus('uebersicht'); zeigeRegion(-1);
+    [...new Set(liste.map(i => N[i].g))].forEach((g, k) => setTimeout(() => S.impuls(g, false, 1), k * 260));
+  }
+  /* Quelle und Ziel eines Ereignisses nur aus echten Notiznamen ableiten, nichts erfinden */
+  const flach = t => String(t || '').toLowerCase().trim(), kurz = t => t.length > 15 ? t.slice(0, 14) + '…' : t;
+  const alsWort = (text, wort) => new RegExp('(^|[^a-z0-9äöüß])' + wort.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9äöüß])').test(text);
+  function knotenVon(text, istQuelle) {
+    const t = flach(text); if (!t) return -1; let i = N.findIndex(n => flach(n.n) === t || flach(n.roh) === t), lang = 0; if (i >= 0) return i;
+    N.forEach((n, k) => [n.n, n.roh].forEach(x => { x = flach(x); if (x.length > Math.max(4, lang) && t.includes(x) && alsWort(t, x)) { i = k; lang = x.length; } })); if (i >= 0 || !istQuelle || t.length < 4) return i;
+    N.forEach((n, k) => { if (/(^|[^a-z])ki([^a-z]|$)|bot|agent/i.test(G[n.g].name) && alsWort(flach(n.n), t) && (i < 0 || netz.grad[k] > netz.grad[i])) i = k; }); return i;   /* z. B. „Claude“: meistverknüpfte KI-Notiz mit diesem Wort */
+  }
+  function wegeVon(e, i, test) {
+    const ab = typeof e.von === 'number' ? e.von : test ? -1 : knotenVon(e.quelle, true), an0 = typeof e.knoten === 'number' ? e.knoten : test ? -1 : knotenVon(e.grund), an = an0 === ab ? -1 : an0, w = [];
+    if (ab >= 0 && an >= 0) { if (netz.nachbarn[ab].includes(an)) w.push([ab, an]); else w.push([ab, { r: N[an].g }], [{ r: N[an].g }, an, 1]); }
+    else if (ab >= 0) w.push([ab, { r: i }]); else if (an >= 0) w.push([{ r: N[an].g }, an]);
+    return { ab, an, w, da: [ab, an].filter(x => x >= 0), quer: ab >= 0 && N[ab].g !== i };
+  }
+  const bedient = () => !$('#chat').hidden || !$('#tresor').hidden || !$('#pinModal').hidden || !$('#sucheListe').hidden;
+  function ereignis(e, test) {
+    const i = Math.max(0, regionVon(e.region)), warn = e.typ === 'warn', g = G[i], f = warn ? '#ff4454' : g.color, a = $('#aktiv');
+    /* eine laufende Störung wird von normalen Ereignissen nicht verdeckt */
+    if (test && echterAlarm()) return;
+    if (!warn && !test && performance.now() < alarmBis) { S.impuls(i, false, 1); return; }
+    uhren.forEach(clearTimeout); uhren = []; alarmBis = warn ? performance.now() + DAUER_ALARM : 0; alarmTest = !!test;
+    const weg = wegeVon(e, i, test); if (weg.ab < 0 || warn) S.impuls(i, warn, warn && !test ? 2 : 1); S.strang(weg.w, weg.ab < 0 ? S.LAUF : 0); B.classList.toggle('alarm', warn); S.alarm(warn, i);
+    a.classList.add('an'); B.classList.add('meldung'); a.style.setProperty('--f', f); $('#aktiv .punkt').style.setProperty('--f', f);
+    $('#aktivTitel').textContent = (test ? 'Test: ' : '') + (e.quelle || 'Ereignis') + ' in ' + g.name; $('#aktivText').textContent = e.grund || '';
+    wegText(weg.ab >= 0 ? [kurz(N[weg.ab].n), 'Faser', kurz(weg.an >= 0 ? N[weg.an].n : g.name), 'Fertig'] : weg.an >= 0 ? ['Kern', 'Region', kurz(N[weg.an].n), 'Fertig'] : WEG); const li = $('#weg').querySelectorAll('li'); void a.offsetWidth; [30, 500, 1500, 6200].forEach((ms, n) => spaeter(() => li[n].classList.add('da'), ms));
+    if (warn) { $('#alarm strong').textContent = test ? 'Test: Störung erkannt' : 'Störung erkannt'; $('#alarm span:last-child').textContent = g.name; }
+    status(test ? 'Testbetrieb' : warn ? 'Störung' : 'Live', f);
+    letztes = 'Zuletzt ' + (test ? '(Test) ' : '') + (warn ? 'Störung in ' : '') + g.name + ', ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+    /* bei Alarm bleibt das ganze Netz im Bild, sonst fährt die Kamera zur Region */
+    if (!vonHand && !bedient()) { if (weg.da.length) quellen = weg.da; if (warn || weg.quer) zeigeRegion(-1); else spaeter(() => { if (!bedient()) zeigeRegion(i); }, 450); }
+    spaeter(() => { alarmBis = 0; S.alarm(false); B.classList.remove('alarm'); ruhe(); druck(null); if (quellen === weg.da && !vonHand) quellen = []; if (!vonHand && !bedient()) zeigeRegion(-1); }, warn ? DAUER_ALARM : DAUER_EREIGNIS);
+  }
+  let testNr = 0; const TESTS = [2, 4, 8, 7, 3];
+  function liveTest() { if (echterAlarm()) return; vonHand = false; const i = TESTS[testNr++ % TESTS.length]; let von = -1, nach = -1;
+    N.forEach((n, a) => { if (n.g && n.g !== i) netz.nachbarn[a].forEach(b => { if (N[b].g === i && (von < 0 || netz.grad[a] > netz.grad[von])) { von = a; nach = b; } }); });
+    ereignis(Object.assign({ region: G[i].name, typ: 'info', quelle: 'Notiz gelesen', grund: 'Beispiel ohne echten Vorgang' }, von < 0 ? {} : { von, knoten: nach, quelle: N[von].n, grund: 'Beispiel ohne echten Vorgang: ' + N[nach].n }), true); druck('live'); }
+  function fehlerTest() { if (echterAlarm()) return; vonHand = false; ereignis({ region: G[2].name, typ: 'warn', quelle: 'Fehler', grund: 'Beispiel ohne echte Störung' }, true); druck('fehler'); }
+
+  /* ---------- Knöpfe, Maus, Finger, Tastatur ---------- */
+  let grund = 'uebersicht';
+  function druck(t) { document.querySelectorAll('#pille button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tun === (t || grund))); }
+  function modus(m) { grund = m; S.modus = m === 'rundflug' ? 'rundflug' : 'ruhe'; druck(null); }
+  let wach; function wecken() { B.classList.add('wach'); clearTimeout(wach); wach = setTimeout(() => B.classList.remove('wach'), 2600); }
+  function drehung(aus) { S.pause = aus; $('#hinweis').textContent = aus ? 'Drehung angehalten. Die Leertaste startet sie wieder.' : 'Leertaste hält die Drehung an, Esc zeigt alles, R zurück zum Start.'; }
+  function solo(an) { B.classList.toggle('solo', an); if (an) { wecken(); $('#bild').focus({ preventScroll: true }); } }
+  /* zurück auf die Startkamera, alles abgewählt */
+  function gesamtansicht() { uebersicht(); S.gesamt(); drehung(false); }
+  function bedienung() {
+    const tun = { uebersicht: gesamtansicht, live: liveTest, fehler: fehlerTest, solo: () => solo(true), rundflug: () => { ende(); vonHand = false; zeigeRegion(-1); modus('rundflug'); } };
+    $('#pille').onclick = e => { const b = e.target.closest('button'); if (b) tun[b.dataset.tun](); };
+      $('#zu').onclick = uebersicht; $('#zurueck').onclick = () => solo(false);
+    const c = $('#bild'), finger = new Map(); let weite = 0, weg = 0, start0 = 0, mehrere = false;
+    addEventListener('pointermove', e => { if (e.pointerType === 'mouse') S.zeigerLage(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); });
+    document.documentElement.addEventListener('pointerleave', () => S.zeigerLage(0, 0));
+    c.addEventListener('pointerdown', e => { finger.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); weite = 0; if (finger.size === 1) { weg = 0; mehrere = false; start0 = performance.now(); } else mehrere = true; zeiger = -1; });
+    c.addEventListener('pointermove', e => { const f = finger.get(e.pointerId); if (!f) { if (e.pointerType === 'mouse' && !B.classList.contains('solo')) { zeiger = treffer(e.clientX, e.clientY, 16); c.classList.toggle('trifft', zeiger >= 0); } return; } const dx = e.clientX - f[0], dy = e.clientY - f[1]; finger.set(e.pointerId, [e.clientX, e.clientY]); weg += Math.abs(dx) + Math.abs(dy);
+      if (finger.size > 1) { const [p, q] = [...finger.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (weite) S.zoom(weite / d); weite = d; } else S.drehe(dx * .005, dy * .004); });
+    /* kurzes Antippen ohne Ziehen wählt die Notiz unter dem Finger */
+    c.addEventListener('pointerup', e => { if (!finger.has(e.pointerId) || mehrere || e.button > 0 || weg > 8 || performance.now() - start0 > 600 || B.classList.contains('solo')) return; const i = treffer(e.clientX, e.clientY, e.pointerType === 'mouse' ? 16 : 26); if (i >= 0) waehleNotiz(i); });
+    c.addEventListener('pointerleave', () => { zeiger = -1; c.classList.remove('trifft'); });
+    ['pointerup', 'pointercancel'].forEach(n => c.addEventListener(n, e => { finger.delete(e.pointerId); weite = 0; }));
+    c.addEventListener('wheel', e => { e.preventDefault(); S.zoom(Math.exp(e.deltaY * .0011)); }, { passive: false });
+    ['pointermove', 'pointerdown'].forEach(n => addEventListener(n, () => { if (B.classList.contains('solo')) wecken(); }));
+    addEventListener('keydown', e => { const t = e.key; if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || (e.target.closest && e.target.closest('input,textarea,select'))) return;
+      if (t === 'Escape') { if (B.classList.contains('solo')) solo(false); else uebersicht(); }
+      else if (t === ' ') { const da = document.activeElement; if (da && da.tagName === 'BUTTON' && da.matches(':focus-visible')) return; e.preventDefault(); if (da && da.tagName === 'BUTTON') da.blur(); if (!e.repeat) drehung(!S.pause); }
+      else if (t === 'r' || t === 'R') { if (!e.repeat) gesamtansicht(); }
+      else if (/^[1-9]$/.test(t) && G[+t]) waehle(+t); else if (t === '+') S.zoom(.88); else if (t === '-') S.zoom(1.14);
+      else if (document.activeElement === c && t.startsWith('Arrow')) { S.drehe(t === 'ArrowLeft' ? -.12 : t === 'ArrowRight' ? .12 : 0, t === 'ArrowUp' ? .1 : t === 'ArrowDown' ? -.1 : 0); e.preventDefault(); } });
+    c.addEventListener('webglcontextlost', e => { e.preventDefault(); const l = $('#laden'); l.textContent = 'Die Grafikkarte hat die Anzeige unterbrochen. Bitte die Seite neu laden.'; l.classList.remove('weg'); });
+  }
+
+  /* ---------- Live-Funk: gleiches Format und gleicher Takt wie im Live-Gehirn ---------- */
+  function funk() {
+    return; /* Testpaket: kein Live-Funk */ let letzte = 0, erst = true, laeuft = false, pause = false, takt = 0, aus = false, fehler = 0, frueh = 0;
+    const alter = e => { const t = Number(e.ts) || 0; return Date.now() - (t < 1e12 ? t * 1000 : t); }, istWarn = e => e.typ === 'warn';
+    /* ältere Browser kennen AbortSignal.timeout noch nicht */
+    const zeitgrenze = () => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined;
+    async function hole() {
+      if (aus || laeuft || Date.now() < frueh) return; if (document.hidden) { pause = true; return; } laeuft = true;
+      try { const a = await fetch('/live?seit=' + letzte, { cache: 'no-store', credentials: 'same-origin', signal: zeitgrenze() }); if (a.status === 401) throw ANMELDEN; if (a.status === 404) { aus = true; clearInterval(takt); throw 0; } if (!a.ok) throw 0; const j = await a.json(), alle = Array.isArray(j.ereignisse) ? j.ereignisse : [];
+        funkStand = 'Live-Funk verbunden'; if (typeof j.letzte_id === 'number') letzte = j.letzte_id;
+        /* viele auf einmal: die letzten drei normalen, dann je Region die neueste Störung; nach einer Pause keine veralteten normalen Ereignisse */
+        if (erst) { erst = false; const frisch = alle.filter(e => alter(e) < 45e3), e = frisch.filter(istWarn).pop() || frisch.pop(); if (e) ereignis(e); }
+        else [...alle.filter(e => !istWarn(e) && (!pause || alter(e) < 45e3)).slice(-3), ...new Map(alle.filter(istWarn).map(e => [regionVon(e.region), e])).values()].forEach((e, n) => setTimeout(() => ereignis(e), n * 700));
+        pause = false; fehler = 0;
+      } catch (f) { frueh = Date.now() + Math.min(60000, 3000 * 2 ** fehler++) - 100; funkStand = f === ANMELDEN ? ANMELDEN : 'Live-Funk nicht erreichbar'; } finally { laeuft = false; }
+      if (!$('#aktiv').classList.contains('an')) status();
+    }
+    setTimeout(() => { hole(); if (!aus) takt = setInterval(hole, 3000); }, 1800); document.addEventListener('visibilitychange', () => { if (!document.hidden && !erst) hole(); });
+  }
+
+  requestAnimationFrame(() => setTimeout(start, 30));
+})();</script>
+<script>/* Notiz-Chat: Fragen (/frage), Merken (/merken), Spracheingabe (/sprache) und Vorlesen.
+   Texte vom Server kommen nur als reiner Text auf die Seite, nie als HTML. */
+(window.GH_MODULE = window.GH_MODULE || []).push(H => {
+  const { $, neu, N, G, B, offline } = H, SICHER = 'deinem eigenen Server', TON = [659.25, 987.77];
+  const PLATZ = { standard: 'Frage ans Gehirn stellen...', recht: 'Rechtsfrage (Rechtsordner + BGB/VVG/SGB)...', pflege: 'Pflegefrage (Pflegeordner + SGB XI/V/IX)...', privat: 'Frage an deinen verschlüsselten Privat-Tresor...' };
+  /* private Fragen haben einen eigenen Verlauf: sie gehen nie mit einer normalen Frage an den Server */
+  let modus = 'standard', offeneFrage = null, vorlesen = false, einmalVorlesen = false; const verlauf = { normal: [], privat: [] };
+  const log = $('#chatLog'), feld = $('#frage'), knopf = $('#chatknopf'), chat = $('#chat');
+
+  /* ---------- auf, zu, Modus ---------- */
+  function auf(ohneFokus) { chat.hidden = false; B.classList.add('chat-offen'); knopf.setAttribute('aria-expanded', 'true'); if (!ohneFokus) feld.focus({ preventScroll: true }); log.scrollTop = log.scrollHeight; }
+  function zu() { chat.hidden = true; B.classList.remove('chat-offen'); knopf.setAttribute('aria-expanded', 'false'); mikroAus(true); }
+  function setzeModus(m) { modus = m; feld.placeholder = PLATZ[m]; $('#chatModi').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.modus === m)); chat.classList.toggle('privat', m === 'privat'); }
+  function melde(text, klasse) { const p = neu('div', text, 'blase ki ' + (klasse || '')); if (modus === 'privat') p.classList.add('geheim'); log.append(p); log.scrollTop = log.scrollHeight; return p; }
+
+  /* ---------- Quelle -> Notiz, gleiche Zuordnung wie im Live-Gehirn ---------- */
+  const nachPfad = new Map(), nachName = new Map();
+  N.forEach((n, i) => { if (n.p) nachPfad.set(String(n.p).toLowerCase(), i); const k = n.roh.toLowerCase(); if (!nachName.has(k)) nachName.set(k, i); });
+  function finde(quelle) {
+    if (!quelle) return -1; const p = String(quelle).trim().toLowerCase().replace(/^\.\//, ''); if (nachPfad.has(p)) return nachPfad.get(p);
+    const b = p.split('/').pop().replace(/\.md$/, ''); if (nachName.has(b)) return nachName.get(b);
+    return b.length < 4 ? -1 : N.findIndex(n => { const k = n.roh.toLowerCase(); return k.includes(b) || b.includes(k); });
+  }
+  function oeffne(i) { H.waehleNotiz(i); if (innerWidth < 1180) zu(); }
+  function quellenZeile(blase, quellen, treffer) {
+    if (!quellen.length) return; const z = neu('div', null, 'quellen');
+    quellen.forEach((q, k) => { const i = treffer[k], b = neu(i >= 0 ? 'button' : 'span', '[' + (k + 1) + '] ' + (i >= 0 ? N[i].n : String(q).split('/').pop().replace(/\.md$/i, '')), 'quelle');
+      b.style.setProperty('--f', i >= 0 ? G[N[i].g].color : '#38bdf8'); if (i >= 0) { b.type = 'button'; b.title = 'Notiz öffnen & Region fokussieren'; b.onclick = () => oeffne(i); } z.append(b); });
+    blase.append(z);
+  }
+
+  /* ---------- Merken ---------- */
+  function merkenKnopf(blase, daten) {
+    const b = neu('button', '💾 Merken', 'merken'); b.type = 'button'; b.title = 'Antwort als Entwurf in Gehirn/inbox/ vormerken';
+    b.onclick = async () => {
+      b.disabled = true; if (offline) { b.textContent = '✓ In Inbox vorgemerkt (Vorschau)'; return; } b.textContent = '⏳ Speichere …';
+      try { const a = await fetch('/merken', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten) });
+        b.textContent = a.ok ? '✓ In Inbox vorgemerkt' : a.status === 401 ? '🔑 Bitte zuerst anmelden' : '⏳ Merken-Dienst noch nicht aktiv'; b.disabled = a.ok; }
+      catch (f) { b.textContent = '⚠ Verbindung fehlgeschlagen'; b.disabled = false; }
+    }; blase.append(b);
+  }
+
+  /* ---------- Frage stellen ---------- */
+  const WEG = ['Anfrage', 'Notizen suchen', 'KI denkt', 'Antwort'], WEG_OFF = ['Frage', 'Notizen suchen', 'Kortex-Impuls', 'Treffer'];
+  const zahl = n => n + (n === 1 ? ' Quelle' : ' Quellen');
+  function ohneServer(q) {
+    const worte = q.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 2);
+    const treffer = N.map((n, i) => { const name = n.n.toLowerCase(), alles = name + ' ' + (n.f || G[n.g].name).toLowerCase() + ' ' + (n.t || '').slice(0, 600).toLowerCase(); let p = 0; worte.forEach(w => { if (name.includes(w)) p += 5; if (alles.includes(w)) p += 2; }); return [p, i]; })
+      .filter(x => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]);
+    if (!treffer.length) { melde('Keine direkte Offline-Notiz zu „' + q + '“ gefunden. Auf dem Server (eigener Port) antwortet hier deine lokale KI (Ollama + Gesetze/Wiki).'); return; }
+    H.leuchten(treffer); H.lauf('Offline-Vorschau · ' + treffer.length + ' Treffer', 'Die Namen der Treffer sind im Gehirn eingeblendet.', WEG_OFF, 4, 9000);
+    const p = melde('Offline-Treffer zu „' + q + '“: Ich habe ' + treffer.length + ' passende Notizen im 3D-Gehirn aktiviert. Klicke auf eine Quelle für Details – für echte KI-Antworten öffne ' + SICHER + '.');
+    quellenZeile(p, treffer.map(i => N[i].roh), treffer); log.scrollTop = log.scrollHeight;
+  }
+  async function stelle(q) {
+    q = q.trim(); if (!q || offeneFrage) return; const m = modus, geheim = m === 'privat', akte = geheim ? 'privat' : 'normal';
+    auf(); feld.value = ''; const ich = neu('div', q, 'blase ich' + (geheim ? ' geheim' : '')); log.append(ich); log.scrollTop = log.scrollHeight;
+    if (offline) { ohneServer(q); einmalVorlesen = false; return; }
+    const ab = new AbortController(); offeneFrage = { ab, geheim }; $('#senden').disabled = true;
+    const p = melde('', geheim ? 'geheim' : ''), text = neu('div', 'Ich suche im Gehirn …', 'antwort wartet'); p.append(text);
+    let ganz = '', quellen = [], treffer = [], fehler = false; H.lauf('✦ Live-KI · Frage läuft', 'Ich suche im Gehirn …', WEG, 1);
+    const unten = () => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+    const zeile = z => { if (!z.trim()) return; let d; try { d = JSON.parse(z); } catch (f) { return; } const mit = unten();
+      if (Array.isArray(d.quellen)) { quellen = d.quellen; treffer = quellen.map(finde); const da = treffer.filter(i => i >= 0); if (da.length) H.leuchten(da);
+        if (!ganz) text.textContent = da.length ? 'Notizen aktiviert (' + da.length + ') · KI denkt nach …' : 'Keine direkte Notiz · KI denkt nach …'; H.lauf('✦ Live-KI · ' + zahl(quellen.length) + ' gefunden', 'KI denkt nach …', WEG, 3); }
+      if (d.t) { ganz += d.t; text.classList.remove('wartet'); text.textContent = ganz; }
+      if (d.fehler) { fehler = true; p.classList.add('stoerung'); text.classList.remove('wartet'); text.textContent = (ganz ? ganz + '\n\n' : '') + d.fehler; }
+      if (mit) log.scrollTop = log.scrollHeight; };
+    try {
+      const a = await fetch('/frage', { method: 'POST', credentials: 'same-origin', signal: ab.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ frage: q, verlauf: verlauf[akte], modus: m }) });
+      if (a.status === 401) { text.classList.remove('wartet'); text.textContent = 'Bitte kurz im Notiz-Chat anmelden: '; const l = neu('a', 'Zur Anmeldung'); l.href = '/'; text.append(l); H.lauf('✦ Live-KI · Anmeldung nötig', '', WEG, 1, 5e3); return; }
+      if (!a.ok || !a.body) throw Error('Fehler ' + a.status);
+      const leser = a.body.getReader(), dek = new TextDecoder(); let rest = '';
+      for (;;) { const { done, value } = await leser.read(); if (done) break; rest += dek.decode(value, { stream: true }); const teile = rest.split('\n'); rest = teile.pop(); teile.forEach(zeile); }
+      zeile(rest + dek.decode());
+      const mit = unten(); if (!ganz && !fehler) { text.classList.remove('wartet'); text.textContent = 'Es kam keine Antwort. Bitte nochmal fragen.'; }
+      quellenZeile(p, quellen, treffer);
+      if (ganz && !fehler) { verlauf[akte] = [...verlauf[akte], { rolle: 'user', text: q }, { rolle: 'assistant', text: ganz }].slice(-4); if (!geheim) merkenKnopf(p, { frage: q, antwort: ganz, modus: m, quellen }); }
+      if (mit) log.scrollTop = log.scrollHeight;
+      H.lauf(fehler ? '✦ Live-KI · Antwort mit Fehler' : '✦ Live-KI · Antwort fertig (' + zahl(quellen.length) + ')', '', WEG, fehler ? 3 : 4, 7000);
+      if (ganz && !fehler) { if (H.klang) TON.forEach((f, k) => H.klang(f, k * .095, .032, .24, .02)); if (vorlesen || einmalVorlesen) sprich(ganz, geheim); }
+    } catch (f) { if (f.name !== 'AbortError') { p.classList.add('stoerung'); text.classList.remove('wartet'); text.textContent = (ganz ? ganz + '\n\n' : '') + 'Verbindung zum Notiz-Chat fehlgeschlagen: ' + f.message; } H.lauf('✦ Live-KI · abgebrochen', '', WEG, 1, 4000); }
+    finally { offeneFrage = null; einmalVorlesen = false; $('#senden').disabled = false; if (!chat.hidden && !document.querySelector('.modal:not([hidden])')) feld.focus({ preventScroll: true }); }
+  }
+
+  /* ---------- Vorlesen: bevorzugt eine Stimme auf dem Gerät; Privates nur mit ihr, weil manche Browser-Stimmen online arbeiten ---------- */
+  function sprich(text, geheim) {
+    if (!('speechSynthesis' in window)) return; const s = speechSynthesis, da = s.getVoices().find(v => /^de/i.test(v.lang) && v.localService); if (geheim && !da) return;
+    s.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/\[\d+\]/g, '')); u.lang = 'de-DE'; if (da) u.voice = da; s.speak(u);
+  }
+  const still = () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); }; if ('speechSynthesis' in window) speechSynthesis.getVoices();
+  $('#vorlesen').onclick = e => { vorlesen = !vorlesen; e.currentTarget.textContent = vorlesen ? '🔊 Vorlesen' : '🔇 Vorlesen'; e.currentTarget.setAttribute('aria-pressed', vorlesen); if (!vorlesen) still(); };
+
+  /* ---------- Mikrofon ---------- */
+  let rec = null, verwerfen = false, holt = false; const hinweis = t => { $('#mikroHinweis').textContent = t || ''; $('#mikroHinweis').hidden = !t; };
+  function mikroAus(weg) { if (!rec) return; verwerfen = !!weg; if (rec.state !== 'inactive') rec.stop(); }
+  async function schreibeMit(stuecke, geheim) {
+    hinweis('Whisper schreibt mit …');
+    try { const art = stuecke[0].type || 'audio/webm', a = await fetch('/sprache', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': art }, body: new Blob(stuecke, { type: art }) });
+      if (a.status === 401) { hinweis('Bitte zuerst anmelden (Login "/")'); return; } const d = await a.json(); if (d.fehler) { hinweis('Spracherkennung: ' + d.fehler); return; } if (!a.ok) throw Error('Fehler ' + a.status);
+      const t = String(d.text || '').trim(); if (!t) { hinweis('Ich habe nichts verstanden. Bitte nochmal sprechen.'); return; } hinweis('');
+      /* wurde der Tresor inzwischen gesperrt oder läuft noch eine Frage, geht nichts von selbst raus */
+      if (geheim !== (modus === 'privat')) return; if (offeneFrage) { feld.value = t; return; } einmalVorlesen = true; stelle(t);
+    } catch (f) { hinweis('Whisper-Fehler: ' + f.message); }
+  }
+  $('#mikro').onclick = async () => {
+    if (rec) { mikroAus(); return; } if (holt) return;
+    if (offline) { hinweis('Mikrofon braucht HTTPS auf dem Server: ' + SICHER); return; }
+    if (!window.isSecureContext || !navigator.mediaDevices || !window.MediaRecorder) { hinweis('Für das Mikrofon bitte sicher öffnen: einem eigenen Server'); return; }
+    let strom; holt = true; still();
+    try {
+      strom = await navigator.mediaDevices.getUserMedia({ audio: true }); if (chat.hidden) { strom.getTracks().forEach(t => t.stop()); return; }
+      const stuecke = [], geheim = modus === 'privat'; verwerfen = false; rec = new MediaRecorder(strom);
+      rec.ondataavailable = e => { if (e.data && e.data.size) stuecke.push(e.data); };
+      rec.onstop = () => { strom.getTracks().forEach(t => t.stop()); rec = null; $('#mikro').classList.remove('rec'); if (verwerfen || !stuecke.length) hinweis(''); else schreibeMit(stuecke, geheim); };
+      rec.start(); $('#mikro').classList.add('rec'); hinweis('🔴 Ich höre zu … Zum Senden nochmal auf 🎤 tippen.');
+    } catch (f) { if (strom) strom.getTracks().forEach(t => t.stop()); rec = null; hinweis('Mikrofon nicht verfügbar: ' + f.name); } finally { holt = false; }
+  };
+
+  /* ---------- Bedienung ---------- */
+  knopf.onclick = () => chat.hidden ? auf() : zu(); $('#chatZu').onclick = () => { zu(); knopf.focus(); };
+  $('#chatForm').onsubmit = e => { e.preventDefault(); stelle(feld.value); };
+  $('#chatModi').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.modus === 'privat') H.privat.klick(true); else setzeModus(b.dataset.modus); };
+  $('#chatArt').textContent = offline ? 'Offline-Vorschau' : 'Server Live'; setzeModus('standard');
+  melde(offline ? 'Offline-Vorschau · Alle ' + N.length + ' Notizen lokal durchsuchbar! Für Live-KI & Mikrofon öffne die Live-Version auf einem eigenen Server.' : 'Bereit! Frag dein Gehirn per Text oder Mikrofon (🎤) – passende Notizen leuchten live im 3D-Kortex auf.');
+
+  H.fragen = n => { auf(); feld.value = 'Was steht in der Notiz „' + n.n + '“?'; feld.focus(); };
+  H.chat = window.GEHIRN.chat = { auf, zu, melde, stelle, setzeModus, finde, modus: () => modus,
+    /* beim Sperren verschwinden private Fragen, Antworten und ihr Verlauf */
+    privatWeg() { if (offeneFrage && offeneFrage.geheim) offeneFrage.ab.abort(); if (modus === 'privat') { mikroAus(true); still(); feld.value = ''; setzeModus('standard'); } verlauf.privat = []; log.querySelectorAll('.geheim').forEach(e => e.remove()); } };
+});</script>
+<script>/* Privat-Tresor: PIN-Abfrage, Einträge, automatische Sperre.
+   PIN und Einträge stehen nur kurz im Arbeitsspeicher der Seite und werden beim Sperren entfernt. */
+(window.GH_MODULE = window.GH_MODULE || []).push(H => {
+  const { $, neu, offline } = H, Z = { offen: false, bis: 0, eintraege: [] }, SICHER = 'deinem eigenen Server';
+  const pin = $('#pinModal'), tresor = $('#tresor'), pinForm = pin.querySelector('form'), pinFehler = pin.querySelector('.fehler'), eFehler = $('#eintrag .fehler');
+  let takt = 0, vorher = null, art = 'unlock', ausChat = false, pinLaeuft = false, lauf = 0;
+  const hol = (pfad, methode, daten) => fetch('/privat/' + pfad, { method: methode || 'GET', cache: 'no-store', credentials: 'same-origin', ...(daten ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten) } : {}) });
+  const lies = async a => { try { return await a.json() || {}; } catch (f) { return {}; } };
+
+  /* ---------- Uhr und Anzeige ---------- */
+  function zeige() {
+    const s = Math.max(0, Math.ceil((Z.bis - Date.now()) / 1000)), t = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), k = $('#privat');
+    k.firstChild.textContent = Z.offen ? '🔓 ' : '🔒 '; k.querySelector('span').textContent = Z.offen ? 'Privat (' + t + ')' : 'Privat'; k.classList.toggle('offen', Z.offen);
+    $('#privatLeiste').hidden = !Z.offen; $('#privatLeiste span').textContent = '🔓 Privat offen · ' + t; $('#tresorUhr').textContent = Z.offen ? '· Auto-Sperre in ' + t : '';
+    if (Z.offen && !s) sperren(true);
+  }
+  function offen(rest) { Z.offen = true; Z.bis = Date.now() + (Number(rest) || 600) * 1000; clearInterval(takt); takt = setInterval(zeige, 1000); zeige(); }
+  function sperren(auto) {
+    const war = Z.offen; lauf++; clearInterval(takt); Z.offen = false; Z.eintraege = []; $('#eListe').replaceChildren(); $('#eZahl').textContent = ''; $('#eSuche').value = ''; leeren(); schliesse(tresor); zeige(); H.chat.privatWeg();
+    if (!offline) hol('sperren', 'POST', {}).catch(() => {});
+    if (auto && war) H.chat.melde('🔒 Privat-Tresor wurde nach 10 Minuten automatisch wieder gesperrt.');
+  }
+  function oeffne(m, ziel) { if (m.hidden) vorher = document.activeElement; m.hidden = false; ziel.focus(); }
+  function schliesse(m) { if (m.hidden) return; m.hidden = true; if (vorher && vorher.isConnected && vorher.offsetWidth) vorher.focus({ preventScroll: true }); }
+
+  /* ---------- PIN ---------- */
+  function pinModal(neueArt, vomChat) {
+    art = neueArt; ausChat = !!vomChat; const neuAnlegen = art === 'setup';
+    $('#pinTitel').textContent = neuAnlegen ? '🔒 Privat-Tresor einrichten' : '🔒 Privat-Tresor entsperren';
+    $('#pinHinweis').textContent = neuAnlegen ? 'Lege deine eigene Privat-PIN fest (mind. 6 Zeichen). Bleibt 100 % lokal & AES-256-GCM-verschlüsselt auf deinem Server – niemand sonst kennt sie jemals.' : 'Gib deine Privat-PIN ein. Der Tresor bleibt 10 Minuten nur im RAM entsperrt und schließt sich danach automatisch wieder ab.';
+    $('#pinOk').textContent = neuAnlegen ? '🔒 Tresor erstellen & entsperren' : '🔓 Entsperren'; $('#pin2Feld').hidden = !neuAnlegen; $('#pin1').value = $('#pin2').value = ''; pinFehler.textContent = ''; oeffne(pin, $('#pin1'));
+  }
+  function pinZu() { $('#pin1').value = $('#pin2').value = ''; pinFehler.textContent = ''; schliesse(pin); }
+  pinForm.onsubmit = async e => {
+    e.preventDefault(); if (pinLaeuft) return; const p = $('#pin1').value, anlegen = art === 'setup', vomChat = ausChat;
+    if (p.length < 6) { pinFehler.textContent = 'Die PIN muss mindestens 6 Zeichen lang sein.'; return; } if (anlegen && p !== $('#pin2').value) { pinFehler.textContent = 'Die beiden PINs stimmen nicht überein.'; return; }
+    if (offline) { pinFehler.textContent = 'Der Tresor ist nur live auf deinem Server verfügbar.'; return; }
+    pinLaeuft = true; $('#pinOk').disabled = true; pinFehler.textContent = '';
+    try {
+      const a = await hol(anlegen ? 'einrichten' : 'entsperren', 'POST', { pin: p }), d = await lies(a);
+      if (!a.ok || d.fehler) { pinFehler.textContent = d.fehler || 'Fehler (' + a.status + ')'; $('#pin1').select(); return; }
+      offen(d.rest_sekunden); pinZu(); H.chat.auf(); H.chat.setzeModus('privat');
+      if (anlegen) H.chat.melde('🔓 Dein AES-verschlüsselter Privat-Tresor ist eingerichtet! Klicke oben auf „📋 Einträge“, um deine ersten Zugänge oder Passwörter per Copy-Paste abzulegen.');
+      if (anlegen || !vomChat) await tresorAuf();
+    } catch (f) { pinFehler.textContent = 'Verbindung zum Server fehlgeschlagen.'; } finally { pinLaeuft = false; $('#pinOk').disabled = false; }
+  };
+
+  /* ---------- Zustand vom Server ---------- */
+  async function zustand() {
+    const a = await hol('status'); if (a.status === 401) return { anmelden: true }; if (!a.ok) throw Error(a.status); const d = await lies(a);
+    if (d.entsperrt) offen(d.rest_sekunden); else if (Z.offen) sperren(); return d;
+  }
+  async function klick(vomChat) {
+    if (offline) { H.chat.auf(); H.chat.melde('🔒 Privat-Tresor ist nur live auf deinem Server verfügbar: ' + SICHER); return; }
+    let d; try { d = await zustand(); } catch (f) { H.chat.auf(); H.chat.melde('Verbindung zum Privat-Tresor fehlgeschlagen.', 'stoerung'); return; }
+    if (d.anmelden) { H.chat.auf(); H.chat.melde('Bitte zuerst im Notiz-Chat anmelden, um den Privat-Tresor zu öffnen.'); return; }
+    if (!d.entsperrt) pinModal(d.eingerichtet ? 'unlock' : 'setup', vomChat); else if (vomChat) { H.chat.auf(); H.chat.setzeModus('privat'); } else tresorAuf();
+  }
+
+  /* ---------- Einträge ---------- */
+  async function lade() {
+    const nr = lauf; try { const a = await hol('eintraege'); if (a.status === 403) { sperren(true); return false; } if (!a.ok) throw 0; const d = await lies(a); if (nr !== lauf) return false; Z.eintraege = Array.isArray(d.eintraege) ? d.eintraege : []; if (d.rest_sekunden) offen(d.rest_sekunden); liste(); return true; }
+    catch (f) { eFehler.textContent = 'Einträge konnten nicht geladen werden.'; return false; }
+  }
+  async function tresorAuf() { if (offline) return; leeren(); if (await lade()) oeffne(tresor, $('#eDienst')); else if (Z.offen) H.chat.melde('Die Einträge konnten nicht geladen werden.', 'stoerung'); }
+  function tresorZu() { leeren(); $('#eListe').replaceChildren(); Z.eintraege = []; schliesse(tresor); }
+  const FELDER = { eId: 'id', eDienst: 'dienst', eBenutzer: 'benutzer', eGeheim: 'geheimnis', eZweck: 'zweck' };
+  function auge(an) { $('#eGeheim').type = an ? 'text' : 'verdeckt'; $('#eAuge').textContent = an ? '🙈' : '👁️'; }
+  function leeren() { $('#eintrag').reset(); $('#eId').value = ''; auge(false); $('#eKopf').textContent = '＋ Neuer Eintrag (Copy-Paste)'; eFehler.textContent = ''; }
+  function bearbeite(x) { leeren(); for (const k in FELDER) $('#' + k).value = x[FELDER[k]] || ''; if (!x.dienst) $('#eDienst').value = x.titel || ''; if (!x.zweck) $('#eZweck').value = x.inhalt || '';
+    const w = $('#eArt'); if (x.kategorie && ![...w.options].some(o => o.value === x.kategorie)) w.add(new Option(x.kategorie, x.kategorie)); if (x.kategorie) w.value = x.kategorie; $('#eKopf').textContent = '✏️ Eintrag bearbeiten'; $('#eDienst').focus(); }
+  /* über http gibt es keine Zwischenablage-Schnittstelle, dann hilft der alte Weg über ein Textfeld */
+  async function kopiere(text, b) {
+    let ok = true; try { await navigator.clipboard.writeText(text); } catch (f) { const t = neu('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; tresor.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); b.focus(); }
+    const alt = '📋 Kopieren'; b.textContent = ok ? '✓ Kopiert' : 'Nicht möglich'; setTimeout(() => { b.textContent = alt; }, 1200);
+  }
+  const taste = (text, tun, name) => { const b = neu('button', text); b.type = 'button'; if (name) b.setAttribute('aria-label', name); b.onclick = () => tun(b); return b; };
+  function liste() {
+    const s = $('#eSuche').value.trim().toLowerCase(), da = Z.eintraege.filter(x => !s || ['titel', 'dienst', 'kategorie', 'benutzer', 'zweck', 'inhalt'].some(k => String(x[k] || '').toLowerCase().includes(s)));
+    $('#eZahl').textContent = da.length + (da.length === 1 ? ' Eintrag' : ' Einträge');
+    $('#eListe').replaceChildren(...(da.length ? da.map(karte) : [neu('p', Z.eintraege.length ? 'Kein Eintrag passt zur Suche.' : 'Noch keine Einträge im Privat-Tresor. Trage links einfach Seite/Dienst, Benutzername und Passwort/Schlüssel per Copy-Paste ein.', 'leer')]));
+  }
+  function karte(x) {
+    const k = neu('article'), kopf = neu('header'); kopf.append(neu('strong', x.titel || x.dienst || 'Ohne Namen'), neu('small', x.kategorie || '')); k.append(kopf);
+    if (x.benutzer) { const z = neu('div', null, 'wert'); z.append(neu('span', x.benutzer), taste('📋 Kopieren', b => kopiere(x.benutzer, b), 'Benutzer kopieren')); k.append(z); }
+    if (x.geheimnis) { const z = neu('div', null, 'wert'), s = neu('code', '••••••••••••'); let an = false; z.append(s, taste('👁️', b => { an = !an; s.textContent = an ? x.geheimnis : '••••••••••••'; b.textContent = an ? '🙈' : '👁️'; }, 'Geheimnis zeigen oder verbergen'), taste('📋 Kopieren', b => kopiere(x.geheimnis, b), 'Geheimnis kopieren')); k.append(z); }
+    if (x.zweck || x.inhalt) k.append(neu('p', x.zweck || x.inhalt)); const f = neu('footer'); f.append(neu('small', x.aktualisiert ? 'Stand: ' + x.aktualisiert : ''), taste('✏️ Bearbeiten', () => bearbeite(x)));
+    let sicher = 0; f.append(taste('🗑️ Löschen', async b => {
+      if (!sicher) { b.textContent = 'Wirklich?'; b.classList.add('warnung'); sicher = setTimeout(() => { sicher = 0; b.textContent = '🗑️ Löschen'; b.classList.remove('warnung'); }, 3500); return; }
+      clearTimeout(sicher); b.disabled = true;
+      try { const a = await hol('eintrag/' + encodeURIComponent(x.id), 'DELETE'); if (a.status === 403) { sperren(true); return; } if (!a.ok) throw 0; const d = await lies(a); if (d.rest_sekunden) offen(d.rest_sekunden); if ($('#eId').value === String(x.id)) leeren(); await lade(); }
+      catch (e) { sicher = 0; b.disabled = false; b.textContent = 'Löschen fehlgeschlagen'; }
+    })); k.append(f); return k;
+  }
+  let speichert = false;
+  $('#eintrag').onsubmit = async e => {
+    e.preventDefault(); if (speichert) return; const w = k => $('#' + k).value, dienst = w('eDienst').trim(); if (!dienst) { eFehler.textContent = 'Bitte Seite oder Dienst eintragen.'; $('#eDienst').focus(); return; }
+    const d = { titel: dienst, dienst, kategorie: w('eArt'), benutzer: w('eBenutzer').trim(), geheimnis: w('eGeheim'), zweck: w('eZweck').trim() }; if (w('eId')) d.id = w('eId');
+    speichert = true; $('#eOk').disabled = true; eFehler.textContent = '';
+    try { const a = await hol('eintrag', 'POST', d); if (a.status === 403) { sperren(true); return; } const j = await lies(a); if (!a.ok || j.fehler) { eFehler.textContent = j.fehler || 'Speichern fehlgeschlagen.'; return; } if (j.rest_sekunden) offen(j.rest_sekunden); leeren(); await lade(); }
+    catch (f) { eFehler.textContent = 'Verbindung zum Server fehlgeschlagen.'; } finally { speichert = false; $('#eOk').disabled = false; }
+  };
+
+  /* ---------- Bedienung ---------- */
+  const TUN = { ab: pinZu, zu: tresorZu, sperren: () => sperren(false), leeren, liste: tresorAuf };
+  [pin, tresor, $('#privatLeiste')].forEach(m => m.addEventListener('click', e => { const b = e.target.closest('[data-tun]'); if (b) TUN[b.dataset.tun](); }));
+  $('#privat').onclick = () => klick(false); $('#eAuge').onclick = () => auge($('#eGeheim').type === 'verdeckt'); $('#eSuche').oninput = liste;
+  /* Tasten: Esc schließt das oberste Fenster, Tab bleibt im Fenster, Kürzel des Gehirns sind solange aus */
+  addEventListener('keydown', e => {
+    const m = !pin.hidden ? pin : !tresor.hidden ? tresor : null; if (H.B.classList.contains('solo')) return;
+    if (m) { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); if (m === pin) pinZu(); else tresorZu(); }
+      else if (e.key === 'Tab') { const f = [...m.querySelectorAll('button,input:not([type=hidden]),select,textarea')].filter(x => x.offsetWidth && !x.disabled), da = f.indexOf(document.activeElement); if (da < 0 || (e.shiftKey ? da === 0 : da === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } } }
+    else if (e.key === 'Escape' && !$('#chat').hidden) { e.preventDefault(); e.stopPropagation(); $('#chatZu').click(); }
+  }, true);
+  H.privat = window.GEHIRN.privat = { klick, sperren, pinModal, pinZu, tresorZu, fensterZeigen: () => { leeren(); liste(); oeffne(tresor, $('#eDienst')); } };
+  zeige(); if (!offline) zustand().catch(() => {});
+});</script>
+<script>/* Suche, Schilder-Schalter, Klang, Telemetrie des Server und Live-Arbeit aus Gehirn_Aktiv.js */
+(window.GH_MODULE = window.GH_MODULE || []).push(H => {
+  const { $, neu, N, G, B, S, offline } = H;
+
+  /* ---------- Klang, zu Beginn aus ---------- */
+  let ton = false, ac = null, nr = 0; const NOTEN = [523.25, 659.25, 783.99, 987.77, 1174.66];
+  function klang(hz, start, laut, ende, anstieg, form, bis) {
+    if (!ton) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); const t = ac.currentTime + (start || 0), o = ac.createOscillator(), g = ac.createGain();
+      o.type = form || 'sine'; o.frequency.setValueAtTime(hz, t); if (bis) o.frequency.exponentialRampToValueAtTime(bis, t + .038); g.gain.setValueAtTime(.0008, t); g.gain.exponentialRampToValueAtTime(laut, t + anstieg); g.gain.exponentialRampToValueAtTime(.0005, t + ende);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + ende + .02); } catch (f) { ton = false; }
+  }
+  const tick = () => klang(1120, 0, .028, .055, .008, 'triangle', 1580);
+  H.klang = klang; const impuls = S.impuls; S.impuls = (...a) => { klang(NOTEN[nr++ % NOTEN.length], 0, .038, .34, .018); return impuls(...a); };
+    for (const n of ['strang', 'synapse']) { const alt = S[n]; S[n] = (...a) => { if (n === 'synapse' || a[0].length) klang(NOTEN[nr++ % NOTEN.length], 0, .038, .34, .018); return alt(...a); }; }
+  $('#ton').onclick = e => { ton = !ton; const b = e.currentTarget; b.firstChild.textContent = ton ? '🔊 ' : '🔇 '; b.setAttribute('aria-pressed', ton); tick(); };
+
+  /* ---------- Schilder an oder aus ---------- */
+  function schilder(an) { B.classList.toggle('nur-gehirn', !an); $('#etiketten').setAttribute('aria-pressed', an); $('#nurGehirn').setAttribute('aria-pressed', !an); tick(); }
+  $('#etiketten').onclick = () => schilder(true); $('#nurGehirn').onclick = () => schilder(false);
+
+  /* ---------- Suche ---------- */
+  const feld = $('#sucheFeld'), liste = $('#sucheListe');
+  function suche() {
+    const q = feld.value.trim().toLowerCase(), da = [], /* genauer Name zuerst, dann Namensanfang, dann der Rest */ rang = i => { const n = N[i].n.toLowerCase(); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(q) ? 2 : 3; };
+    if (q) { for (let i = 0; i < N.length; i++) if ((N[i].n + ' ' + N[i].roh + ' ' + (N[i].f || '')).toLowerCase().includes(q)) da.push(i); da.sort((x, y) => rang(x) - rang(y)); da.length = Math.min(12, da.length); }
+    liste.replaceChildren(...da.map(i => { const li = neu('li'), b = neu('button', null, 'zeile'), p = neu('i', null, 'punkt'); p.style.setProperty('--f', G[N[i].g].color); b.append(p, neu('span', N[i].n), neu('small', G[N[i].g].name)); b.onclick = () => { zu(); H.waehleNotiz(i); tick(); }; li.append(b); return li; }));
+    if (q && !da.length) liste.append(neu('li', 'Keine Notiz gefunden', 'leer')); liste.hidden = !q;
+  }
+  const zu = () => { feld.value = ''; liste.replaceChildren(); liste.hidden = true; };
+  feld.oninput = suche; feld.onfocus = suche; document.addEventListener('pointerdown', e => { if (!$('#suche').contains(e.target)) liste.hidden = true; });
+  $('#suche').addEventListener('keydown', e => {
+    const k = [...liste.querySelectorAll('button')], da = k.indexOf(document.activeElement);
+    if (e.key === 'Escape') { zu(); feld.blur(); } else if (e.key === 'ArrowDown' && k.length) (k[da + 1] || k[0]).focus(); else if (e.key === 'ArrowUp' && da >= 0) (k[da - 1] || feld).focus(); else if (e.key === 'Enter' && document.activeElement === feld && k.length) k[0].click(); else return;
+    e.preventDefault(); e.stopPropagation(); });
+
+  /* ---------- Telemetrie: nur echte Werte, sonst ein Strich ---------- */
+  const balken = (id, text, prozent, farbe) => { const e = $(id); e.textContent = text; e.style.color = farbe || ''; const b = e.parentNode.querySelector('b'); if (b) { b.style.width = Math.max(0, Math.min(100, prozent || 0)) + '%'; b.style.background = farbe || ''; } };
+  const leer = () => { balken('#telRam', '–'); balken('#telKi', '–'); balken('#telBegriffe', '–'); $('#telemetrie .punkt').style.setProperty('--f', '#97a2b6'); };
+  const zahl = (...w) => { const x = w.find(v => v !== undefined && v !== null && v !== '' && isFinite(v)); return x === undefined ? null : Number(x); };
+  $('#telBegriffe').title = N.length + ' Notizen';
+  let telAus = offline, telTakt = 0;
+  async function telemetrie() {
+    if (telAus || document.hidden) return;
+    try { const a = await fetch('/telemetrie', { cache: 'no-store', credentials: 'same-origin' }); if (a.status === 404) { telAus = true; clearInterval(telTakt); throw 0; } if (!a.ok) throw 0; const d = await a.json(); S.last([d.cpu_prozent, d.cpu_pct, d.cpu_percent, d.cpu].map(Number).find((v, i) => [d.cpu_prozent, d.cpu_pct, d.cpu_percent, d.cpu][i] != null && isFinite(v)));
+      const ram = zahl(d.ram_prozent, d.ram_pct, d.ram_percent, d.mem_pct), ent = zahl(d.entitaeten, d.entities), not = zahl(d.notizen, d.notes) || N.length;
+      if (ram !== null) balken('#telRam', Math.round(ram) + ' %', ram, ram > 85 ? '#ff3b5c' : ram > 65 ? '#f59e0b' : '#38bdf8'); else balken('#telRam', '–');
+      const bekannt = [d.ollama_ok, d.ollama_aktiv, d.ollama].find(v => typeof v === 'boolean'), ki = bekannt !== undefined ? bekannt : d.ollama_status ? /^(ok|online)$/i.test(d.ollama_status) : null;
+      balken('#telKi', ki === null ? '–' : ki ? 'OK' : 'Aus', 0, ki === null ? '' : ki ? '#4ade80' : '#ff3b5c');
+      if (ent !== null) balken('#telBegriffe', ent.toLocaleString('de-DE'), ent / Math.max(150, not * 1.5) * 100, '#a855f7'); else balken('#telBegriffe', '–'); $('#telBegriffe').title = not + ' Notizen'; $('#telemetrie .punkt').style.setProperty('--f', '#4ade80');
+    } catch (f) { S.last(null); leer(); }
+  }
+  leer(); if (!offline) { telTakt = setInterval(telemetrie, 15e3); setTimeout(telemetrie, 1200); }
+
+  /* ---------- Live-Arbeit: der Server schreibt gelesene Notizen in Gehirn_Aktiv.js; fehlt die Datei, hört die Abfrage auf ---------- */
+  if (!offline) {
+    const nachName = new Map(N.map((n, i) => [n.roh, i])); let stand = Date.now() - 120000, takt = 0, laeuft = false;
+    const hole = () => { if (laeuft || document.hidden) return; laeuft = true; const s = document.createElement('script'); s.src = '/Gehirn_Aktiv.js?' + Date.now();
+      s.onerror = () => { s.remove(); laeuft = false; clearInterval(takt); };
+      s.onload = () => { s.remove(); laeuft = false; const alle = Array.isArray(window.GEHIRN_AKTIV) ? window.GEHIRN_AKTIV : []; const frisch = alle.filter(e => e && e.t > stand).sort((a, b) => a.t - b.t); if (!frisch.length) return; stand = frisch[frisch.length - 1].t;
+        frisch.filter(e => nachName.has(e.n)).slice(-3).forEach((e, k) => setTimeout(() => { const n = N[nachName.get(e.n)]; H.ereignis({ region: G[n.g || Math.min(5, G.length - 1)].name, typ: 'info', knoten: nachName.get(e.n), quelle: 'Live-Arbeit', grund: (e.a || 'liest') + ' ' + n.n + (n.s ? ' (' + n.s + ')' : '') }); }, k * 700)); };
+      document.head.append(s); };
+    setTimeout(() => { takt = setInterval(hole, 3500); hole(); }, 900);
+  }
+});</script>
+</body>
+</html>
